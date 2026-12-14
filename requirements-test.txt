@@ -1,0 +1,10 @@
+# Build 222 regression suite. Model inference is mocked.
+streamlit==1.63.0
+starlette==1.6.0
+httpx==0.28.1
+numpy==1.26.4
+pandas==3.0.5
+Pillow==12.3.0
+python-docx==1.2.0
+requests==2.34.2
+soundfile==0.14.0
