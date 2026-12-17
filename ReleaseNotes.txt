@@ -1,0 +1,9 @@
+## 简体中文
+• 首次配置或在工作台设置里选择跟随系统、简体中文、繁體中文或 English。
+• 语言切换会同步更新字幕编辑器、原生菜单和软件更新窗口。
+• 界面语言独立保存，不会翻译台词或改变语音识别设置。
+
+## English
+• Choose System, 简体中文, 繁體中文 or English during setup or in Workspace settings.
+• Switch the subtitle editor, Mac menus and Software Update window without restarting.
+• Language preferences are separate from your dialogue and transcription settings.

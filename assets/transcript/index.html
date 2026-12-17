@@ -1,25 +1,25 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="editor.css"><title>台词校对</title></head>
+<link rel="stylesheet" href="editor.css"><title data-ui="台词校对">台词校对</title></head>
 <body>
-<main id="workspace"><section class="preview" aria-label="原片预览">
+<main id="workspace"><section class="preview" data-aria="原片预览" aria-label="原片预览">
 <div id="picture">
-<video playsinline id="audio" aria-label="原片连续播放" controls preload="metadata"></video>
+<video playsinline id="audio" data-aria="原片连续播放" aria-label="原片连续播放" controls preload="metadata"></video>
 <div id="outputCue" aria-hidden="true" hidden></div><div id="safeArea" aria-hidden="true" hidden></div>
 </div>
 <div id="videoTools" class="tools" hidden>
-<label>查看 <select id="previewMode"><option value="source">原片</option><option value="output">输出效果</option></select></label>
-<label id="safeToggle" hidden><input id="showSafe" type="checkbox" checked> 安全线</label>
-<label id="subToggle" hidden><input id="showSubs" type="checkbox" checked> 显示字幕</label>
+<label><span data-ui="查看">查看</span> <select id="previewMode"><option value="source" data-ui="原片">原片</option><option value="output" data-ui="输出效果">输出效果</option></select></label>
+<label id="safeToggle" hidden><input id="showSafe" type="checkbox" checked> <span data-ui="安全线">安全线</span></label>
+<label id="subToggle" hidden><input id="showSubs" type="checkbox" checked> <span data-ui="显示字幕">显示字幕</span></label>
 </div>
-</section><section class="transcript" aria-label="字幕校对">
-<div class="tools"><input id="search" type="search" placeholder="搜索台词" aria-label="搜索台词"><label><input id="follow" type="checkbox" checked> 跟随播放</label><span id="count"></span></div>
+</section><section class="transcript" data-aria="字幕校对" aria-label="字幕校对">
+<div class="tools"><input id="search" type="search" placeholder="搜索台词" data-aria="搜索台词" aria-label="搜索台词"><label><input id="follow" type="checkbox" checked> <span data-ui="跟随播放">跟随播放</span></label><span id="count"></span></div>
 <p id="searchStatus" role="status" hidden></p>
-<div id="lines" tabindex="0" aria-label="台词列表，上下键选择，空格试听"></div>
+<div id="lines" tabindex="0" data-aria="台词列表，上下键选择，空格试听" aria-label="台词列表，上下键选择，空格试听"></div>
 <div class="detail" id="detail" hidden>
 <label id="title" for="text"></label><textarea id="text" rows="2"></textarea>
-<div class="tools"><button id="replay">重听这句</button><label><input id="keep" type="checkbox"> 保留</label><button id="save">保存这句</button><button id="discard">放弃修改</button></div>
+<div class="tools"><button id="replay"><span data-ui="重听这句">重听这句</span></button><label><input id="keep" type="checkbox"> <span data-ui="保留">保留</span></label><button id="save"><span data-ui="保存这句">保存这句</span></button><button id="discard"><span data-ui="放弃修改">放弃修改</span></button></div>
 </div><div id="notice" role="status" aria-live="polite"></div>
-<details id="conflict" hidden><summary>查看项目里的台词</summary><p id="currentText"></p></details>
+<details id="conflict" hidden><summary><span data-ui="查看项目里的台词">查看项目里的台词</span></summary><p id="currentText"></p></details>
 </section></main>
 <script src="editor.js"></script></body></html>

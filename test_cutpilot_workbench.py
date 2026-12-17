@@ -24,7 +24,7 @@ from cutpilot_project import probe_media, project_path, read_project, save_proje
 class WorkbenchTest(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(patch.dict(os.environ, {"HOME": str(self.home)}))
+        self.enterContext(patch.dict(os.environ, {"HOME": str(self.home), "CUTPILOT_SYSTEM_LANGUAGE": "zh-Hans", "CUTPILOT_EXPORT_CONTROL": str(self.home)}))
         config.set_option("server.enableXsrfProtection", True)
         config.set_option("server.fileWatcherType", "none")
         self.enterContext(patch.object(Runtime, "_instance", None))
@@ -85,6 +85,54 @@ class WorkbenchTest(unittest.TestCase):
                 if hasattr(widget, attribute):
                     self.labels.append(getattr(widget, attribute))
         self.fail("Workbench render did not finish")
+
+    def test_switch_in_wizard(self):
+        with patch("cutpilot_model_ui.source_status", return_value={}):
+            self.render()
+            self.render((("使用场景", "string_value", "采访纪录片"),
+                         ("素材语言", "string_value", "中文方言"),
+                         ("处理偏好", "string_value", "精度"),
+                         ("界面语言 / Language", "string_value", "English")))
+            self.assertIn("Skip to workspace", self.widgets)
+            self.assertIn("Workspace settings", self.labels)
+            self.assertEqual(json.loads((self.home / ".cutpilot/interface.json").read_text()), {"language": "en"})
+            self.assertTrue((self.home / "language-changed").exists())
+            self.assertFalse((self.home / ".cutpilot/config.json").exists())
+            self.render((("Save settings and download later", "trigger_value", True),))
+            profile = json.loads((self.home / ".cutpilot/config.json").read_text())["local_ai_profile"]
+            self.assertEqual((profile["scenario"], profile["language"], profile["preference"]),
+                             ("采访纪录片", "中文方言", "精度"))
+
+    def test_switch_with_project(self):
+        source = self.home / "fixture.wav"
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            audio.writeframes(bytes(16000 * 2))
+        cfg = self.home / ".cutpilot/config.json"
+        cfg.parent.mkdir()
+        cfg.write_text(json.dumps({"model_wizard_done": True, "local_ai_profile": {"language": "中文方言"}}))
+        original_config = cfg.read_bytes()
+        media = probe_media(source)
+        project = project_path(self.home / "Library/Application Support/CutPilot/projects", media)
+        rows = [{"保留": True, "开始(s)": 0., "结束(s)": .8, "标签": "#金句", "台词内容": "字幕设置 設定 Keep"}]
+        save_project(project, media, rows, {})
+        self.render()
+        self.render((("素材路径", "string_value", str(source)), ("打开路径", "trigger_value", True)))
+        original = project.read_bytes()
+        before = json.loads(self.transcript.json_args)
+        for label, choice, code, save in (
+            ("界面语言 / Language", "English", "en", "Save line"),
+            ("Interface language", "繁體中文", "zh-Hant", "儲存這句"),
+            ("介面語言 / Language", "跟随系统 / System", "zh-Hans", "保存这句"),
+        ):
+            self.render(((label, "string_value", choice),))
+            args = json.loads(self.transcript.json_args)
+            self.assertEqual(args["language"], code)
+            self.assertEqual(args["strings"]["保存这句"], save)
+            self.assertEqual(args["rows"][0]["text"], rows[0]["台词内容"])
+            self.assertEqual(args["rows"][0]["revision"], before["rows"][0]["revision"])
+            self.assertEqual(project.read_bytes(), original)
+            self.assertEqual(cfg.read_bytes(), original_config)
 
     def test_download_requires_the_confirmation_button(self):
         with patch("cutpilot_model_ui.start_download") as download:

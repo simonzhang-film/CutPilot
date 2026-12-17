@@ -35,5 +35,7 @@ jobs:
         run: python -m unittest discover -v -p 'test_cutpilot_*.py'
       - name: Test Swift worker shutdown
         run: |
-          swiftc -target arm64-apple-macosx15.0 CutPilot.swift -o "$RUNNER_TEMP/CutPilot"
+          swiftc -target arm64-apple-macosx15.0 CutPilot.swift UpdateCenter.swift UpdateFeed.swift -o "$RUNNER_TEMP/CutPilot"
           "$RUNNER_TEMP/CutPilot" --test-worker-exit "$RUNNER_TEMP/worker.log"
+          swiftc -target arm64-apple-macosx15.0 Tests/UpdateTests.swift UpdateCenter.swift UpdateFeed.swift -o "$RUNNER_TEMP/UpdateTests"
+          "$RUNNER_TEMP/UpdateTests"
