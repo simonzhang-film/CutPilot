@@ -103,6 +103,7 @@ func choosePort() -> UInt16? {
         let appItem = NSMenuItem()
         menu.addItem(appItem)
         let appMenu = NSMenu()
+        updates.addAboutItem(to: appMenu)
         updates.addMenu(to: appMenu)
         appMenu.addItem(withTitle: t("退出 CutPilot Pro", "Quit CutPilot Pro"),
                         action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
