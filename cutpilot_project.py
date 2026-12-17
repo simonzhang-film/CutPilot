@@ -37,11 +37,12 @@ def atomic_json(path, value):
         Path(temporary).unlink(missing_ok=True)
 
 
-def choose_path(directory=False):
+def choose_path(directory=False, *, prompt=None):
+    prompt = prompt or ("选择文件夹" if directory else "选择原始素材")
     target = "folder" if directory else "file"
     result = subprocess.run(
         ["/usr/bin/osascript", "-e",
-         f'POSIX path of (choose {target} with prompt "CutPilot Pro · 选择{("文件夹" if directory else "原始素材")}")'],
+         f'POSIX path of (choose {target} with prompt "CutPilot Pro · {prompt}")'],
         capture_output=True, text=True, timeout=300,
     )
     if result.returncode and "(-128)" in result.stderr:

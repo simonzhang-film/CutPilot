@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 
 import streamlit as st
-from cutpilot_locale import ui
+from cutpilot_locale import diagnostic, language_picker, ui
 
 from cutpilot_downloads import RELEASES, RESERVE, SOURCES, ModelStore, current_download, start_download
 from cutpilot_models import (
@@ -32,11 +32,11 @@ PURPOSE = {FAST: "语音转文字 · 轻量", PRECISE: "语音转文字 · 高�
 
 
 def hardware_summary(hardware):
-    memory = f"{hardware.memory / GIB:.0f} GB" if hardware.memory else "未知"
-    free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else "未知"
-    reachable = [SOURCES[key].split(" · ")[0] for key, available in source_status().items() if available]
-    network = "、".join(reachable) or "暂时无法连接"
-    st.caption(ui('{} · macOS {} · 内存 {}（压力{}）· 模型磁盘剩余 {} · 官方源 {}', hardware.chip or hardware.architecture, hardware.macos or '未知', memory, hardware.pressure, free, network))
+    memory = f"{hardware.memory / GIB:.0f} GB" if hardware.memory else ui("未知")
+    free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else ui("未知")
+    reachable = [ui(SOURCES[key].split(" · ")[0]) for key, available in source_status().items() if available]
+    network = "、".join(reachable) or ui("暂时无法连接")
+    st.caption(ui('{} · macOS {} · 内存 {}（压力{}）· 模型磁盘剩余 {} · 官方源 {}', hardware.chip or hardware.architecture, hardware.macos or ui("未知"), memory, ui(hardware.pressure), free, network))
     if not hardware.supported:
         st.warning(ui('此开发版面向搭载 Apple 芯片、运行 macOS 15 或更新版本的 Mac。'))
 
@@ -44,6 +44,7 @@ def hardware_summary(hardware):
 def wizard(config, model_root, inventory, save):
     @st.dialog(ui('配置本地 AI'), width="large", dismissible=False)
     def show():
+        language_picker(wizard=True)
         hardware = detect_hardware(model_root)
         profile = config.get("local_ai_profile") or {}
         options = st.columns(3)
@@ -54,7 +55,7 @@ def wizard(config, model_root, inventory, save):
         ):
             with column:
                 previous = profile.get(key)
-                values[key] = st.selectbox(label, choices,
+                values[key] = st.selectbox(ui(label), choices, format_func=ui,
                                            index=choices.index(previous) if previous in choices else 0,
                                            key=f"wizard_{key}")
         default_model, reason = recommend(hardware, **values)
@@ -64,22 +65,22 @@ def wizard(config, model_root, inventory, save):
             if not any(source_status().values()) or (needed and hardware.disk is not None and hardware.disk < needed):
                 default_model, reason = FAST, "优先使用已安装的轻量模型，可立即离线转写。"
         if hardware.memory == 16 * GIB and default_model == PRECISE:
-            reason += " 当前为 16 GB，建议关闭其他高内存应用；遇到内存压力可选轻量模型。"
+            reason = ui(reason) + ui(" 当前为 16 GB，建议关闭其他高内存应用；遇到内存压力可选轻量模型。")
         scenario = values["scenario"]
         values["interview"] = st.checkbox(ui('智能精剪建议（本机规则，手动扫描）'),
-                                          value=profile.get("interview", scenario in SCENARIOS[1:]))
+                                          key="wizard_interview", value=profile.get("interview", scenario in SCENARIOS[1:]))
         values["enhanced"] = st.checkbox(ui('增强断句（本机规则，应用前可预览）'),
-                                          value=profile.get("enhanced", True))
+                                          key="wizard_enhanced", value=profile.get("enhanced", True))
         selected = default_model
-        expert = st.toggle(ui('专家模式'))
+        expert = st.toggle(ui("专家模式"), key="wizard_expert")
         if expert:
             choices = (default_model, *[key for key in inventory if key not in (default_model, ALIGNER)])
             selected = st.selectbox(ui('语音识别'), choices, format_func=MODELS.__getitem__,
-                                    index=choices.index(config["local_asr"]) if config.get("local_asr") in choices else 0)
+                                    key="wizard_asr", index=choices.index(config["local_asr"]) if config.get("local_asr") in choices else 0)
             st.caption(ui('可在字幕编辑区手动用原声校准入出点。') if inventory[ALIGNER][0]
                        else ui('安装逐字对齐模型后，可在字幕编辑区校准入出点。'))
-        st.markdown(ui('**{} · {} · {}优先**', values['language'], values['scenario'], values['preference']))
-        st.write(PURPOSE[selected] if expert else reason)
+        st.markdown(ui('**{} · {} · {}优先**', ui(values['language']), ui(values['scenario']), ui(values['preference'])))
+        st.write(ui(PURPOSE[selected] if expert else reason))
         with st.expander(ui('查看技术详情')):
             st.write(MODELS[selected])
             hardware_summary(hardware)
@@ -95,10 +96,10 @@ def wizard(config, model_root, inventory, save):
             with use.popover(ui('查看下载大小'), type="primary", width="stretch"):
                 release = next(item for item in RELEASES if item.repo == f"Qwen/{MODELS[selected]}")
                 st.markdown(f"**{MODELS[selected]} · {release.size / GIB:.2f} GiB**")
-                free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else "未知"
+                free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else ui("未知")
                 st.caption(ui('模型盘可用 {} · 安装时预留 {} GiB。下载完成后在模型管理中心启用版本。', free, f'{RESERVE / GIB:.1f}'))
                 choices = sorted(release.sources(), key=lambda key: not source_status().get(key, False))
-                source = st.selectbox(ui('官方下载源'), choices, format_func=SOURCES.__getitem__)
+                source = st.selectbox(ui('官方下载源'), choices, format_func=lambda key: ui(SOURCES[key]))
                 if st.button(ui('确认下载并进入工作台'), type="primary"):
                     try:
                         start_download(ModelStore(model_root), release, source)
@@ -134,7 +135,7 @@ def _download_controls(store, inventory, selected):
                 job.cancel.set()
             return
         if job.status == "failed":
-            st.error(ui('下载失败：{}', job.error))
+            st.error(ui('下载失败：{}', diagnostic(str(job.error))))
         elif job.status == "cancelled":
             st.info(ui('已取消。再次确认下载会继续传输。'))
         else:
@@ -144,7 +145,7 @@ def _download_controls(store, inventory, selected):
         title = MODELS[key]
         repo = f"Qwen/{title}"
         versions = store.versions(repo)
-        st.markdown(f"**{PURPOSE[key]}**")
+        st.markdown(f"**{ui(PURPOSE[key])}**")
         st.caption(title)
         if key == ALIGNER:
             st.caption(ui('可选 · 在字幕编辑区用原声校准入出点'))
@@ -166,21 +167,21 @@ def _download_controls(store, inventory, selected):
                         store.activate(repo, revision)
                         st.rerun()
                     except (OSError, ValueError) as error:
-                        st.error(str(error))
+                        st.error(diagnostic(str(error)))
             else:
                 with st.popover(ui('下载 {} GiB · {}', f'{version.size / GIB:.2f}', revision[:10])):
                     choices = sorted(version.sources(), key=lambda source: not source_status().get(source, False))
-                    source = st.selectbox(ui('下载源'), choices, format_func=SOURCES.__getitem__, key=f"source-{revision}")
+                    source = st.selectbox(ui('下载源'), choices, format_func=lambda key: ui(SOURCES[key]), key=f"source-{revision}")
                     st.caption(ui('Apache-2.0 · {} 字节', f'{version.size:,}'))
                     if st.button(ui('确认下载 / 重试'), key=f"download-{revision}"):
                         try:
                             start_download(store, version, source)
                             st.rerun()
                         except RuntimeError as error:
-                            st.error(str(error))
+                            st.error(diagnostic(str(error)))
         if active is not None and st.button(ui('停用此版本'), key=f"restore-{repo}", help=ui('存在旧缓存时，停用后可继续使用旧缓存。')):
             try:
                 store.activate(repo, None)
                 st.rerun()
             except OSError as error:
-                st.error(str(error))
+                st.error(diagnostic(str(error)))

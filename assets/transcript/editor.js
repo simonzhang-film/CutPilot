@@ -5,6 +5,18 @@ const notice = byId("notice"), follow = byId("follow"), search = byId("search");
 let args, selected = -1, views = [], visible = [], dirty = false, pending = null, baseRevision;
 let clipEnd = null, focusToken, lastAck, lastSource;
 let subtitles;
+const t = (key, n) => (args?.strings?.[key] ?? key).replace("{}", String(n));
+function localize() {
+    document.documentElement.lang = args.language;
+    document.querySelectorAll("[data-ui]").forEach(el => { el.textContent = t(el.dataset.ui); });
+    document.querySelectorAll("[data-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.aria)));
+    search.placeholder = t("搜索台词");
+    if (dirty && !pending) notice.textContent = t("有未保存修改");
+}
+function labelFor(index) {
+    const row = args.rows[index];
+    if (row) byId("title").textContent = [t("第 {} 句", index + 1), row.tc + " – " + row.out, row.tag, row.suggestion].filter(Boolean).join(" · ");
+}
 const picture = byId("picture"), outputCue = byId("outputCue");
 let nativeFullscreen = false;
 let realTimeRows = [], lastExportRequest, restoredProject;
@@ -56,7 +68,7 @@ document.addEventListener("fullscreenchange", updateCueMode);
 
 function syncSubtitles() {
     if (!subtitles) {
-        subtitles = audio.addTextTrack("captions", "项目字幕", "zh");
+        subtitles = audio.addTextTrack("captions", t("项目字幕"), "und");
         subtitles.addEventListener("cuechange", updateOutputCue);
     }
     subtitles.mode = "hidden";
@@ -75,7 +87,7 @@ function syncSubtitles() {
     updateCueMode();
 }
 byId("showSubs").onchange = updateCueMode;
-audio.addEventListener("error", () => {notice.textContent = "此素材无法直接播放，可关闭「带字幕播放原片」并生成试听音频。";});
+audio.addEventListener("error", () => {notice.textContent = t("此素材无法直接播放，可关闭「带字幕播放原片」并生成试听音频。");});
 const system = matchMedia("(prefers-color-scheme: dark)");
 function theme() {
     document.documentElement.classList.toggle("dark", args?.theme === "dark" || (args?.theme === "auto" && system.matches));
@@ -92,7 +104,7 @@ function controls() {
 }
 function select(index, reveal = false) {
     if (dirty || pending) {
-        notice.textContent = "请先保存或放弃当前修改。";
+        notice.textContent = t("请先保存或放弃当前修改。");
         return false;
     }
     views[selected]?.classList.remove("active");
@@ -110,7 +122,7 @@ function select(index, reveal = false) {
     keep.checked = row.keep;
     baseRevision = row.revision;
     byId("conflict").hidden = true;
-    byId("title").textContent = ["第 " + (index + 1) + " 句", row.tc + " – " + row.out, row.tag, row.suggestion].filter(Boolean).join(" · ");
+    labelFor(index);
     controls();
     return true;
 }
@@ -122,24 +134,24 @@ function filter() {
         views[i].style.display = match ? "" : "none";
         if (match) visible.push(i);
     });
-    byId("count").textContent = visible.length + " 句";
+    byId("count").textContent = t("{} 句", visible.length);
     const outsideSearch = !visible.includes(selected);
     const status = byId("searchStatus");
     status.hidden = !((dirty || pending) && outsideSearch) && visible.length > 0;
     status.textContent = ((dirty || pending) && outsideSearch)
-        ? "当前草稿在第 " + (selected + 1) + " 句，位于搜索结果之外。"
-        : "没有匹配的台词，可以清空搜索。";
+        ? t("当前草稿在第 {} 句，位于搜索结果之外。", selected + 1)
+        : t("没有匹配的台词，可以清空搜索。");
     if (outsideSearch && !dirty && !pending) select(visible[0] ?? -1);
 }
 function playLine(i) {
     if (i < 0 || !args.source) return;
     const row = args.rows[i];
     if (!(row.start >= 0 && row.end > row.start)) {
-        notice.textContent = "请先修正这句的入点和出点。"; return;
+        notice.textContent = t("请先修正这句的入点和出点。"); return;
     }
     audio.currentTime = row.start;
     clipEnd = row.end;
-    audio.play().catch(() => {notice.textContent = "音频暂时无法播放，请重新生成试听音频。";});
+    audio.play().catch(() => {notice.textContent = t("音频暂时无法播放，请重新生成试听音频。");});
 }
 function boundPlayback() {
     if (clipEnd !== null && audio.currentTime >= clipEnd) {audio.pause(); clipEnd = null;}
@@ -160,9 +172,9 @@ function build() {
         const line = document.createElement("div"), play = document.createElement("button");
         const time = document.createElement("span"), text = document.createElement("span");
         line.className = "row"; play.textContent = "▶"; play.disabled = !args.source;
-        play.setAttribute("aria-label", "试听第 " + (i + 1) + " 句");
+        play.setAttribute("aria-label", t("试听第 {} 句", i + 1));
         time.className = "tc"; time.textContent = row.tc;
-        text.textContent = (row.keep ? "" : "〔跳过〕") + row.text;
+        text.textContent = (row.keep ? "" : t("〔跳过〕")) + row.text;
         line.append(play, time, text); fragment.append(line);
         line.onclick = event => {
             if (select(i)) {
@@ -201,7 +213,7 @@ function cacheDraft(value) {
 }
 field.oninput = keep.onchange = () => {
     cacheDraft(draftValue());
-    dirty = true; follow.checked = false; notice.textContent = "有未保存修改"; controls();
+    dirty = true; follow.checked = false; notice.textContent = t("有未保存修改"); controls();
 };
 byId("replay").onclick = () => playLine(selected);
 byId("discard").onclick = () => {cacheDraft(null); dirty = false; select(selected); filter(); notice.textContent = "";};
@@ -218,8 +230,10 @@ function submit(exportRequest) {
 window.addEventListener("message", event => {
     if (event.source !== parent || event.origin !== location.origin || event.data.type !== "streamlit:render") return;
     const next = event.data.args;
-    const rebuild = !args || args.revision !== next.revision || args.source !== next.source || args.movie !== next.movie;
+    const languageChanged = args?.language !== next.language;
+    const rebuild = languageChanged || !args || args.revision !== next.revision || args.source !== next.source || args.movie !== next.movie;
     args = next;
+    if (languageChanged) localize();
     byId("workspace").classList.toggle("split", Boolean(args.movie));
     theme();
     if (lastSource !== args.source) {
@@ -247,7 +261,7 @@ window.addEventListener("message", event => {
         syncSubtitles();
         build();
         if (!dirty && !pending && selected >= 0) select(selected);
-        else views[selected]?.classList.add("active");
+        else { views[selected]?.classList.add("active"); labelFor(selected); }
     } else if (ack?.ok && !dirty) {
         filter();
     }
@@ -260,7 +274,7 @@ window.addEventListener("message", event => {
             keep.checked = draft.keep;
             baseRevision = draft.revision;
             dirty = true;
-            notice.textContent = "已恢复未保存的校对草稿。";
+            notice.textContent = t("已恢复未保存的校对草稿。");
             controls();
         }
     }

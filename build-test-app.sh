@@ -30,7 +30,7 @@ cp "$resources/AppIcon.icns" "$target/"
 for folder in runtime bin .streamlit; do
     /usr/bin/ditto "$resources/$folder" "$target/$folder"
 done
-cp assets/logo.png assets/en.json "$target/assets/"
+cp assets/logo.png assets/en.json assets/zh-Hant.json assets/editor-strings.json "$target/assets/"
 cp assets/transcript/{editor.css,editor.js,index.html} "$target/assets/transcript/"
 cp ReleaseNotes.txt app_latest.py cutpilot_*.py cutpilot_model_manifest.json "$target/"
 /usr/bin/codesign --force --sign - --timestamp=none "$app"

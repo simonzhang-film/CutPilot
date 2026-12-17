@@ -1,6 +1,46 @@
 import AppKit
 import SwiftUI
 
+enum InterfaceLanguage: String {
+    case simplified = "zh-Hans", traditional = "zh-Hant", english = "en"
+
+    static var systemTag: String { Locale.preferredLanguages.first ?? "zh-Hans" }
+
+    static func resolve(_ selection: String, system: String) -> Self {
+        if let chosen = Self(rawValue: selection) { return chosen }
+        let parts = system.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" })
+        if parts.first == "en" { return .english }
+        if parts.first == "zh", !parts.contains("hans"),
+           parts.contains(where: { ["tw", "hk", "mo", "hant"].contains($0) }) { return .traditional }
+        return .simplified
+    }
+
+    static func load(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Self {
+        let url = home.appendingPathComponent(".cutpilot/interface.json")
+        let settings = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String:String].self, from: $0) }
+        return resolve(settings?["language"] ?? "system", system: systemTag)
+    }
+
+    func label(_ zh: String, _ en: String) -> String {
+        switch self {
+        case .english: return en
+        case .simplified: return zh
+        case .traditional:
+            return (zh.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? zh)
+                .replacingOccurrences(of: "軟件", with: "軟體")
+                .replacingOccurrences(of: "設置", with: "設定")
+                .replacingOccurrences(of: "視頻", with: "影片")
+                .replacingOccurrences(of: "導出", with: "匯出")
+                .replacingOccurrences(of: "保存", with: "儲存")
+                .replacingOccurrences(of: "當前", with: "目前")
+                .replacingOccurrences(of: "項目", with: "專案")
+                .replacingOccurrences(of: "退出", with: "結束")
+                .replacingOccurrences(of: "默認", with: "預設")
+                .replacingOccurrences(of: "啓", with: "啟")
+        }
+    }
+}
+
 @MainActor
 final class UpdateCenter: NSObject, ObservableObject {
     enum Status {
@@ -12,7 +52,9 @@ final class UpdateCenter: NSObject, ObservableObject {
     @Published private(set) var skipped: String?
     let localNotes: String
     let installed: AppVersion?
-    let english: Bool
+    @Published private(set) var language = InterfaceLanguage.load()
+    var english: Bool { language == .english }
+    private var announced: AppVersion?
     private let preferences: UpdatePreferences
     private let fetch: () async throws -> PublishedUpdate?
     private var task: Task<Void, Never>?
@@ -27,7 +69,6 @@ final class UpdateCenter: NSObject, ObservableObject {
         self.preferences = preferences
         self.installed = installed
         self.fetch = fetch
-        self.english = Locale.preferredLanguages.first?.hasPrefix("en") == true
         localNotes = Bundle.main.url(forResource: "ReleaseNotes", withExtension: "txt")
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         automatic = preferences.automatic
@@ -35,13 +76,20 @@ final class UpdateCenter: NSObject, ObservableObject {
         skipped = preferences.skipped
     }
 
-    func text(_ zh: String, _ en: String) -> String { english ? en : zh }
+    func text(_ zh: String, _ en: String) -> String { language.label(zh, en) }
+
+    func changeLanguage(_ next: InterfaceLanguage) {
+        language = next
+        window?.title = text("软件更新", "Software Update")
+        announce(announced)
+    }
 
     func addMenu(to menu: NSMenu) {
         let item = menu.addItem(withTitle: text("检查更新…", "Check for Updates…"),
                                 action: #selector(manual), keyEquivalent: "")
         item.target = self
         checkItem = item
+        announce(announced)
         menu.addItem(withTitle: text("软件更新设置…", "Software Update Settings…"),
                      action: #selector(show), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -85,6 +133,7 @@ final class UpdateCenter: NSObject, ObservableObject {
     }
 
     private func announce(_ version: AppVersion?) {
+        announced = version
         let suffix = version.map { text("有新版本 ", "Update available: ") + $0.display }
         checkItem?.title = suffix ?? text("检查更新…", "Check for Updates…")
         host?.title = normalTitle + (suffix.map { "   ·   " + $0 } ?? "")
@@ -188,7 +237,7 @@ private struct UpdateView: View {
             ScrollView {
                 let notes = release?.notes(english: center.english)
                     ?? PublishedUpdate.localized(center.localNotes, english: center.english)
-                Text(verbatim: !notes.isEmpty ? notes : t(
+                Text(verbatim: !notes.isEmpty ? t(notes, notes) : t(
                     "从 GitHub 查看版本说明并手动下载安装包。更新前，请先保存工程并等待转写和导出完成。",
                     "View releases and download installers on GitHub. Save your project and finish transcription and exports before installing."))
                     .textSelection(.enabled).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
@@ -198,7 +247,7 @@ private struct UpdateView: View {
             Text(t("仅查询 GitHub 版本信息，不上传素材，不自动安装或重启。", "Checks GitHub for releases only. No media uploads, automatic installs or restarts."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let date = center.lastAttempt {
-                Text(t("上次尝试检查  ", "Last attempt  ") + date.formatted(date: .abbreviated, time: .shortened))
+                Text(t("上次尝试检查  ", "Last attempt  ") + date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: center.language.rawValue))))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if linkFailed { Text(t("无法打开浏览器，请检查默认浏览器设置。", "Could not open your default browser.")).foregroundStyle(.red) }
@@ -215,6 +264,6 @@ private struct UpdateView: View {
                     linkFailed = !NSWorkspace.shared.open(isNew ? (release?.page ?? UpdateFeed.releases) : UpdateFeed.releases)
                 }.buttonStyle(.borderedProminent).disabled(busy)
             }
-        }.padding(24).frame(width: 548, height: 482)
+        }.padding(24).frame(width: 604, height: 500)
     }
 }

@@ -17,6 +17,19 @@ struct UpdateTests {
             print("Live GitHub release:", release?.version.display ?? "no public stable release (404)")
             return
         }
+        precondition(InterfaceLanguage.resolve("system", system: "zh-Hant-TW") == .traditional)
+        precondition(InterfaceLanguage.resolve("system", system: "zh_HK") == .traditional)
+        precondition(InterfaceLanguage.resolve("system", system: "en-GB") == .english)
+        precondition(InterfaceLanguage.resolve("zh-Hans", system: "en-GB") == .simplified)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let settings = home.appendingPathComponent(".cutpilot/interface.json")
+        try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        for language in [InterfaceLanguage.traditional, .english, .simplified] {
+            try JSONEncoder().encode(["language":language.rawValue]).write(to: settings, options: .atomic)
+            precondition(InterfaceLanguage.load(home: home) == language)
+        }
+        print("PASS native language resolution and saved preferences")
         let current = AppVersion("2.2.2+223")!
         let newer = AppVersion("v2.10.0")!
         precondition(newer.newer(than: current))

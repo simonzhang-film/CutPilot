@@ -97,25 +97,30 @@ func choosePort() -> UInt16? {
     private let log = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/CutPilot.log")
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    private func installMenu() {
+        let t = updates.text
         let menu = NSMenu()
         let appItem = NSMenuItem()
         menu.addItem(appItem)
         let appMenu = NSMenu()
         updates.addMenu(to: appMenu)
-        appMenu.addItem(withTitle: "退出 CutPilot Pro",
+        appMenu.addItem(withTitle: t("退出 CutPilot Pro", "Quit CutPilot Pro"),
                         action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
-        let editItem = NSMenuItem(title: "编辑", action: nil, keyEquivalent: "")
+        let editItem = NSMenuItem(title: t("编辑", "Edit"), action: nil, keyEquivalent: "")
         menu.addItem(editItem)
-        let edit = NSMenu(title: "编辑")
-        for (title, action, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"),
-                                     ("剪切", "cut:", "x"), ("拷贝", "copy:", "c"),
-                                     ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+        let edit = NSMenu(title: t("编辑", "Edit"))
+        for (title, action, key) in [(t("撤销", "Undo"), "undo:", "z"), (t("重做", "Redo"), "redo:", "Z"),
+                                     (t("剪切", "Cut"), "cut:", "x"), (t("拷贝", "Copy"), "copy:", "c"),
+                                     (t("粘贴", "Paste"), "paste:", "v"), (t("全选", "Select All"), "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
         }
         editItem.submenu = edit
         NSApp.mainMenu = menu
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        installMenu()
 
         let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 850),
                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -129,7 +134,8 @@ func choosePort() -> UInt16? {
         let view = WKWebView(frame: .zero, configuration: configuration)
         // Let the local HTTP session use an isolated browser store.
         host.contentView = view
-        view.loadHTMLString("<meta charset=utf-8><body style='background:#202327;color:#eef2f8;font:16px -apple-system;padding:30px'>正在启动 CutPilot Pro…</body>", baseURL: nil)
+        let starting = updates.text("正在启动 CutPilot Pro…", "Starting CutPilot Pro…")
+        view.loadHTMLString("<meta charset=utf-8><body style='background:#202327;color:#eef2f8;font:16px -apple-system;padding:30px'>\(starting)</body>", baseURL: nil)
         window = host
         webView = view
         host.makeKeyAndOrderFront(nil)
@@ -172,14 +178,24 @@ func choosePort() -> UInt16? {
             ], log: log.path, overrides: [
                 "PATH": resources.appendingPathComponent("bin").path + ":/usr/bin:/bin:/usr/sbin:/sbin",
                 "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONNOUSERSITE": "1", "PYTHONPATH": "", "PYTHONHOME": resources.appendingPathComponent("runtime").path,
                 "TMPDIR": scratch.path,
                 "NUMBA_CACHE_DIR": scratch.path,
                 "CUTPILOT_EXPORT_CONTROL": scratch.path,
+                "CUTPILOT_SYSTEM_LANGUAGE": InterfaceLanguage.systemTag,
                 "CUTPILOT_MEMORY_PRESSURE": pressureFile.path
             ])
             worker = pid
             let request = scratch.appendingPathComponent("request-quit")
-            quitTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
+            let languageChange = scratch.appendingPathComponent("language-changed")
+            quitTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+                if FileManager.default.fileExists(atPath: languageChange.path) {
+                    try? FileManager.default.removeItem(at: languageChange)
+                    Task { @MainActor in
+                        self?.updates.changeLanguage(.load())
+                        self?.installMenu()
+                    }
+                }
                 if FileManager.default.fileExists(atPath: request.path) {
                     try? FileManager.default.removeItem(at: request)
                     NSApp.terminate(nil)
@@ -226,8 +242,8 @@ func choosePort() -> UInt16? {
         // Terminate via the same path as the window close button.
         observer?.cancel()
         let alert = NSAlert()
-        alert.messageText = "CutPilot Pro 无法启动或后台服务已退出"
-        alert.informativeText = "启动日志位于 ~/Library/Logs/CutPilot.log。"
+        alert.messageText = updates.text("CutPilot Pro 无法启动或后台服务已退出", "CutPilot Pro could not start or its background service stopped.")
+        alert.informativeText = updates.text("启动日志位于 ~/Library/Logs/CutPilot.log。", "See ~/Library/Logs/CutPilot.log for details.")
         alert.runModal()
         NSApp.terminate(nil)
     }
@@ -246,10 +262,10 @@ func choosePort() -> UInt16? {
         guard !isStopping else { return .terminateLater }
         if !failureShown, let scratch = workerScratch, Self.hasExport(scratch) {
             let alert = NSAlert()
-            alert.messageText = "视频正在导出"
-            alert.informativeText = "继续导出可保留当前进度。取消后将清理临时字幕与未完成的视频。"
-            alert.addButton(withTitle: "继续导出")
-            alert.addButton(withTitle: "取消导出并退出")
+            alert.messageText = updates.text("视频正在导出", "Export in progress")
+            alert.informativeText = updates.text("继续导出可保留当前进度。取消后将清理临时字幕与未完成的视频。", "Continue exporting to keep your progress. Cancelling removes the partial video and temporary subtitles.")
+            alert.addButton(withTitle: updates.text("继续导出", "Continue Export"))
+            alert.addButton(withTitle: updates.text("取消导出并退出", "Cancel Export and Quit"))
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
         isStopping = true

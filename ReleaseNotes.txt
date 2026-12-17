@@ -1,11 +1,9 @@
 ## 简体中文
-• 在 CutPilot Pro 菜单里检查更新，也可按 ⌘, 打开软件更新设置。
-• 启动时每 24 小时最多检查一次。发现新版后，标题栏会显示提醒。
-• 可跳过某个版本，或随时恢复提醒。手动检查仍能查看已跳过的版本。
-• 从官方 GitHub 发布页手动下载。应用不会自行安装、退出或重启。
+• 首次配置或在工作台设置里选择跟随系统、简体中文、繁體中文或 English。
+• 语言切换会同步更新字幕编辑器、原生菜单和软件更新窗口。
+• 界面语言独立保存，不会翻译台词或改变语音识别设置。
 
 ## English
-• Check for updates from the CutPilot Pro menu, or press ⌘, to open Software Update Settings.
-• Automatic checks run at launch at most once every 24 hours. New releases appear in the title bar.
-• Skip a version or restore alerts. Manual checks still show skipped versions.
-• Download installers from the official GitHub release page. The app never installs or restarts automatically.
+• Choose System, 简体中文, 繁體中文 or English during setup or in Workspace settings.
+• Switch the subtitle editor, Mac menus and Software Update window without restarting.
+• Language preferences are separate from your dialogue and transcription settings.
