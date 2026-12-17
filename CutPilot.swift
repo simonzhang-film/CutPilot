@@ -83,7 +83,8 @@ func choosePort() -> UInt16? {
     }
 }
 
-final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let updates = UpdateCenter()
     private var worker: pid_t?
     private var workerScratch: URL?
     private var memoryMonitor: DispatchSourceMemoryPressure?
@@ -101,6 +102,7 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appItem = NSMenuItem()
         menu.addItem(appItem)
         let appMenu = NSMenu()
+        updates.addMenu(to: appMenu)
         appMenu.addItem(withTitle: "退出 CutPilot Pro",
                         action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
@@ -118,7 +120,7 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 850),
                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
                             backing: .buffered, defer: false)
-        host.title = "CutPilot Pro 2.2.1"
+        host.title = "CutPilot Pro " + (updates.installed?.name ?? "")
         host.delegate = self
         host.minSize = NSSize(width: 640, height: 460)
         host.center()
@@ -178,8 +180,8 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             worker = pid
             let request = scratch.appendingPathComponent("request-quit")
             quitTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
-                if fm.fileExists(atPath: request.path) {
-                    try? fm.removeItem(at: request)
+                if FileManager.default.fileExists(atPath: request.path) {
+                    try? FileManager.default.removeItem(at: request)
                     NSApp.terminate(nil)
                 }
             }
@@ -208,6 +210,7 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 guard let self, !self.isStopping else { return }
                 if (response as? HTTPURLResponse)?.statusCode == 200 {
                     self.webView?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+                    if let host = self.window { self.updates.start(in: host) }
                 } else {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         self.waitForServer(url, attempts: attempts - 1)
@@ -229,7 +232,7 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.terminate(nil)
     }
 
-    private static func hasExport(_ scratch: URL) -> Bool {
+    private nonisolated static func hasExport(_ scratch: URL) -> Bool {
         let files = try? FileManager.default.contentsOfDirectory(atPath: scratch.path)
         return files?.contains(where: { $0.hasPrefix("export-") }) == true
     }
@@ -250,6 +253,7 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
         isStopping = true
+        updates.stop()
         quitTimer?.invalidate()
         observer?.cancel()
         observer = nil
@@ -279,31 +283,36 @@ final class CutPilotApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
-if CommandLine.arguments.dropFirst().first == "--test-worker-exit" {
-    let log = CommandLine.arguments[2]
-    let scratch = try makeWorkerScratch()
-    let marker = scratch.appendingPathComponent("marker")
-    let pid = try spawnWorker(["/bin/sh", "-c", "touch \"$TMPDIR/marker\"; sleep 60"],
-                               log: log, overrides: ["TMPDIR": scratch.path])
-    guard getpgid(pid) == pid else { exit(2) }
-    for _ in 0..<40 {
-        if FileManager.default.fileExists(atPath: marker.path) { break }
-        usleep(25_000)
+@main
+struct CutPilotMain {
+    @MainActor static func main() throws {
+        if CommandLine.arguments.dropFirst().first == "--test-worker-exit" {
+            let log = CommandLine.arguments[2]
+            let scratch = try makeWorkerScratch()
+            let marker = scratch.appendingPathComponent("marker")
+            let pid = try spawnWorker(["/bin/sh", "-c", "touch \"$TMPDIR/marker\"; sleep 60"],
+                                       log: log, overrides: ["TMPDIR": scratch.path])
+            guard getpgid(pid) == pid else { exit(2) }
+            for _ in 0..<40 {
+                if FileManager.default.fileExists(atPath: marker.path) { break }
+                usleep(25_000)
+            }
+            let wroteTempFile = FileManager.default.fileExists(atPath: marker.path)
+            stopWorker(pid)
+            try FileManager.default.removeItem(at: scratch)
+            for _ in 0..<40 {
+                if kill(-pid, 0) == -1 && errno == ESRCH { break }
+                usleep(25_000)
+            }
+            guard wroteTempFile, !FileManager.default.fileExists(atPath: scratch.path),
+                  kill(-pid, 0) == -1 && errno == ESRCH else { exit(3) }
+            print("PASS: isolated backend process group reaped and temporary workspace removed")
+        } else {
+            let app = NSApplication.shared
+            let delegate = CutPilotApp()
+            app.delegate = delegate
+            app.setActivationPolicy(.regular)
+            withExtendedLifetime(delegate) { app.run() }
+        }
     }
-    let wroteTempFile = FileManager.default.fileExists(atPath: marker.path)
-    stopWorker(pid)
-    try FileManager.default.removeItem(at: scratch)
-    for _ in 0..<40 {
-        if kill(-pid, 0) == -1 && errno == ESRCH { break }
-        usleep(25_000)
-    }
-    guard wroteTempFile, !FileManager.default.fileExists(atPath: scratch.path),
-          kill(-pid, 0) == -1 && errno == ESRCH else { exit(3) }
-    print("PASS: isolated backend process group reaped and temporary workspace removed")
-} else {
-    let app = NSApplication.shared
-    let delegate = CutPilotApp()
-    app.delegate = delegate
-    app.setActivationPolicy(.regular)
-    app.run()
 }

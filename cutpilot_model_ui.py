@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 
 import streamlit as st
+from cutpilot_locale import ui
 
 from cutpilot_downloads import RELEASES, RESERVE, SOURCES, ModelStore, current_download, start_download
 from cutpilot_models import (
@@ -35,14 +36,13 @@ def hardware_summary(hardware):
     free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else "未知"
     reachable = [SOURCES[key].split(" · ")[0] for key, available in source_status().items() if available]
     network = "、".join(reachable) or "暂时无法连接"
-    st.caption(f"{hardware.chip or hardware.architecture} · macOS {hardware.macos or '未知'} · "
-               f"内存 {memory}（压力{hardware.pressure}）· 模型磁盘剩余 {free} · 官方源 {network}")
+    st.caption(ui('{} · macOS {} · 内存 {}（压力{}）· 模型磁盘剩余 {} · 官方源 {}', hardware.chip or hardware.architecture, hardware.macos or '未知', memory, hardware.pressure, free, network))
     if not hardware.supported:
-        st.warning("此开发版面向搭载 Apple 芯片、运行 macOS 15 或更新版本的 Mac。")
+        st.warning(ui('此开发版面向搭载 Apple 芯片、运行 macOS 15 或更新版本的 Mac。'))
 
 
 def wizard(config, model_root, inventory, save):
-    @st.dialog("配置本地 AI", width="large", dismissible=False)
+    @st.dialog(ui('配置本地 AI'), width="large", dismissible=False)
     def show():
         hardware = detect_hardware(model_root)
         profile = config.get("local_ai_profile") or {}
@@ -66,51 +66,51 @@ def wizard(config, model_root, inventory, save):
         if hardware.memory == 16 * GIB and default_model == PRECISE:
             reason += " 当前为 16 GB，建议关闭其他高内存应用；遇到内存压力可选轻量模型。"
         scenario = values["scenario"]
-        values["interview"] = st.checkbox("智能精剪建议（本机规则，手动扫描）",
+        values["interview"] = st.checkbox(ui('智能精剪建议（本机规则，手动扫描）'),
                                           value=profile.get("interview", scenario in SCENARIOS[1:]))
-        values["enhanced"] = st.checkbox("增强断句（本机规则，应用前可预览）",
+        values["enhanced"] = st.checkbox(ui('增强断句（本机规则，应用前可预览）'),
                                           value=profile.get("enhanced", True))
         selected = default_model
-        expert = st.toggle("专家模式")
+        expert = st.toggle(ui('专家模式'))
         if expert:
             choices = (default_model, *[key for key in inventory if key not in (default_model, ALIGNER)])
-            selected = st.selectbox("语音识别", choices, format_func=MODELS.__getitem__,
+            selected = st.selectbox(ui('语音识别'), choices, format_func=MODELS.__getitem__,
                                     index=choices.index(config["local_asr"]) if config.get("local_asr") in choices else 0)
-            st.caption("可在字幕编辑区手动用原声校准入出点。" if inventory[ALIGNER][0]
-                       else "安装逐字对齐模型后，可在字幕编辑区校准入出点。")
-        st.markdown(f"**{values['language']} · {values['scenario']} · {values['preference']}优先**")
+            st.caption(ui('可在字幕编辑区手动用原声校准入出点。') if inventory[ALIGNER][0]
+                       else ui('安装逐字对齐模型后，可在字幕编辑区校准入出点。'))
+        st.markdown(ui('**{} · {} · {}优先**', values['language'], values['scenario'], values['preference']))
         st.write(PURPOSE[selected] if expert else reason)
-        with st.expander("查看技术详情"):
+        with st.expander(ui('查看技术详情')):
             st.write(MODELS[selected])
             hardware_summary(hardware)
         if expert and selected == PRECISE and (hardware.memory or 0) < 16 * GIB:
-            st.warning("高精度模型需要较多内存。")
+            st.warning(ui('高精度模型需要较多内存。'))
         updated = dict(config, local_ai_profile=values, local_asr=selected, engine_type="local", model_wizard_done=True)
         use, skip = st.columns(2)
         if inventory[selected][0]:
-            st.caption("模型已安装，可离线转写。")
-            if use.button("使用已有模型，进入工作台", type="primary", width="stretch") and save(updated):
+            st.caption(ui('模型已安装，可离线转写。'))
+            if use.button(ui('使用已有模型，进入工作台'), type="primary", width="stretch") and save(updated):
                 st.rerun()
         else:
-            with use.popover("查看下载大小", type="primary", width="stretch"):
+            with use.popover(ui('查看下载大小'), type="primary", width="stretch"):
                 release = next(item for item in RELEASES if item.repo == f"Qwen/{MODELS[selected]}")
                 st.markdown(f"**{MODELS[selected]} · {release.size / GIB:.2f} GiB**")
                 free = f"{hardware.disk / GIB:.1f} GiB" if hardware.disk is not None else "未知"
-                st.caption(f"模型盘可用 {free} · 安装时预留 {RESERVE / GIB:.1f} GiB。下载完成后在模型管理中心启用版本。")
+                st.caption(ui('模型盘可用 {} · 安装时预留 {} GiB。下载完成后在模型管理中心启用版本。', free, f'{RESERVE / GIB:.1f}'))
                 choices = sorted(release.sources(), key=lambda key: not source_status().get(key, False))
-                source = st.selectbox("官方下载源", choices, format_func=SOURCES.__getitem__)
-                if st.button("确认下载并进入工作台", type="primary"):
+                source = st.selectbox(ui('官方下载源'), choices, format_func=SOURCES.__getitem__)
+                if st.button(ui('确认下载并进入工作台'), type="primary"):
                     try:
                         start_download(ModelStore(model_root), release, source)
                     except (RuntimeError, OSError) as error:
-                        st.error(f"无法开始下载：{error}")
+                        st.error(ui('无法开始下载：{}', error))
                     else:
                         if save(updated):
                             st.session_state["model_center_open"] = True
                             st.rerun()
-                if st.button("保存配置，稍后下载") and save(updated):
+                if st.button(ui('保存配置，稍后下载')) and save(updated):
                     st.rerun()
-        if skip.button("跳过，进入工作台", width="stretch"):
+        if skip.button(ui('跳过，进入工作台'), width="stretch"):
             if save(dict(config, model_wizard_done=True)):
                 st.rerun()
 
@@ -129,16 +129,16 @@ def _download_controls(store, inventory, selected):
     if job:
         if job.status == "running":
             st.progress(min(1., job.received / job.release.size),
-                        text=f"接收与校验 · {job.received / GIB:.2f} / {job.release.size / GIB:.2f} GiB")
-            if st.button("取消下载"):
+                        text=ui('接收与校验 · {} / {} GiB', f'{job.received / GIB:.2f}', f'{job.release.size / GIB:.2f}'))
+            if st.button(ui('取消下载')):
                 job.cancel.set()
             return
         if job.status == "failed":
-            st.error(f"下载失败：{job.error}")
+            st.error(ui('下载失败：{}', job.error))
         elif job.status == "cancelled":
-            st.info("已取消。再次确认下载会继续传输。")
+            st.info(ui('已取消。再次确认下载会继续传输。'))
         else:
-            st.success("已校验并安装。选择该版本后启用。")
+            st.success(ui('已校验并安装。选择该版本后启用。'))
 
     for key in (selected, *(model for model in MODELS if model != selected)):
         title = MODELS[key]
@@ -147,20 +147,20 @@ def _download_controls(store, inventory, selected):
         st.markdown(f"**{PURPOSE[key]}**")
         st.caption(title)
         if key == ALIGNER:
-            st.caption("可选 · 在字幕编辑区用原声校准入出点")
+            st.caption(ui('可选 · 在字幕编辑区用原声校准入出点'))
         path, _ = inventory[key]
         active = store.active(repo)
         if active is not None:
-            st.caption(f"使用已校验版本 {active.name[:10]}")
+            st.caption(ui('使用已校验版本 {}', active.name[:10]))
         elif path:
-            st.caption("检测到现有离线缓存。")
+            st.caption(ui('检测到现有离线缓存。'))
         else:
-            st.caption("需要下载后才能在本机对齐。" if key == ALIGNER else "需要下载后才能离线转写。")
+            st.caption(ui('需要下载后才能在本机对齐。') if key == ALIGNER else ui('需要下载后才能离线转写。'))
         for version in versions:
             revision = version.revision
             if store.installed(version):
                 if store.selection(repo) != revision and st.button(
-                    f"启用版本 {revision[:10]}", key=f"activate-{revision}"
+                    ui('启用版本 {}', revision[:10]), key=f"activate-{revision}"
                 ):
                     try:
                         store.activate(repo, revision)
@@ -168,17 +168,17 @@ def _download_controls(store, inventory, selected):
                     except (OSError, ValueError) as error:
                         st.error(str(error))
             else:
-                with st.popover(f"下载 {version.size / GIB:.2f} GiB · {revision[:10]}"):
+                with st.popover(ui('下载 {} GiB · {}', f'{version.size / GIB:.2f}', revision[:10])):
                     choices = sorted(version.sources(), key=lambda source: not source_status().get(source, False))
-                    source = st.selectbox("下载源", choices, format_func=SOURCES.__getitem__, key=f"source-{revision}")
-                    st.caption(f"Apache-2.0 · {version.size:,} 字节")
-                    if st.button("确认下载 / 重试", key=f"download-{revision}"):
+                    source = st.selectbox(ui('下载源'), choices, format_func=SOURCES.__getitem__, key=f"source-{revision}")
+                    st.caption(ui('Apache-2.0 · {} 字节', f'{version.size:,}'))
+                    if st.button(ui('确认下载 / 重试'), key=f"download-{revision}"):
                         try:
                             start_download(store, version, source)
                             st.rerun()
                         except RuntimeError as error:
                             st.error(str(error))
-        if active is not None and st.button("停用此版本", key=f"restore-{repo}", help="存在旧缓存时，停用后可继续使用旧缓存。"):
+        if active is not None and st.button(ui('停用此版本'), key=f"restore-{repo}", help=ui('存在旧缓存时，停用后可继续使用旧缓存。')):
             try:
                 store.activate(repo, None)
                 st.rerun()

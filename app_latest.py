@@ -22,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 from PIL import Image
 import streamlit as st
+from cutpilot_locale import ui
 from cutpilot_alignment import (
     ALIGNMENT_LANGUAGES, QwenSubtitleAligner, align_source_subtitles, check_alignment_pressure,
 )
@@ -73,7 +74,7 @@ LOGO_B64 = get_logo_base64()
 
 # ----------------- 页面基础配置 -----------------
 st.set_page_config(
-    page_title="CutPilot Pro v2.2.1 - 数字化场记与粗剪", 
+    page_title="CutPilot Pro v2.2.2 - 数字化场记与粗剪", 
     layout="wide", 
     page_icon=APP_LOGO_IMAGE,
     initial_sidebar_state="expanded"
@@ -111,13 +112,13 @@ def load_app_config():
                 default_cfg[field] = keychain_secret(field)
         except (OSError, ImportError) as error:
             if field in legacy:
-                st.sidebar.warning(f"旧版凭证暂未迁移：{error}")
+                st.sidebar.warning(ui('旧版凭证暂未迁移：{}', error))
     if any(stored.get(field) for field in CREDENTIAL_FIELDS) and len(legacy) < sum(bool(stored.get(field)) for field in CREDENTIAL_FIELDS):
         stored = {key: val for key, val in stored.items() if key not in CREDENTIAL_FIELDS}
         try:
             atomic_json(CONFIG_FILE, dict(stored, **legacy))
         except (OSError, ValueError) as error:
-            st.sidebar.warning(f"无法清理旧版配置中的凭证：{error}")
+            st.sidebar.warning(ui('无法清理旧版配置中的凭证：{}', error))
     return default_cfg
 
 def read_saved_config():
@@ -137,7 +138,7 @@ def save_app_config(cfg):
         atomic_json(CONFIG_FILE, settings)
         return True
     except (OSError, ValueError) as error:
-        st.error(f"设置未保存：{error}")
+        st.error(ui('设置未保存：{}', error))
         return False
 
 def save_credential(field, value):
@@ -149,7 +150,7 @@ def save_credential(field, value):
             atomic_json(CONFIG_FILE, existing)
         return True
     except (OSError, ImportError, ValueError) as error:
-        st.warning(f"凭证未持久保存，当前会话仍可使用：{error}")
+        st.warning(ui('凭证未持久保存，当前会话仍可使用：{}', error))
         return False
 
 if "app_config" not in st.session_state:
@@ -164,13 +165,13 @@ def show_video_export(media, rows, layout, disabled):
     if st.session_state.get("export_save_error"):
         st.warning(st.session_state["export_save_error"])
     waiting = st.session_state.get("export_request")
-    if st.button("保存当前修改并导出 MP4", type="primary", disabled=disabled or bool(waiting or (job and not job.finished))):
+    if st.button(ui('保存当前修改并导出 MP4'), type="primary", disabled=disabled or bool(waiting or (job and not job.finished))):
         st.session_state.pop("export_save_error", None)
         st.session_state["export_request"] = uuid.uuid4().hex
         st.rerun()
     if waiting:
-        st.caption("正在核对当前编辑的字幕…")
-        if st.button("取消本次导出请求"):
+        st.caption(ui('正在核对当前编辑的字幕…'))
+        if st.button(ui('取消本次导出请求')):
             st.session_state.pop("export_request", None)
             st.rerun()
     if st.session_state.pop("export_ready", False) and not disabled:
@@ -179,19 +180,19 @@ def show_video_export(media, rows, layout, disabled):
             if folder:
                 job = st.session_state["video_export"] = VideoExport(media, rows, layout, folder)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-            st.error(f"无法开始导出。{error}")
+            st.error(ui('无法开始导出。{}', error))
     if job is None:
         return
     if job.finished:
         if job.result:
-            st.success(f"视频已导出到 {job.result}")
+            st.success(ui('视频已导出到 {}', job.result))
         elif job.cancelled:
-            st.info("已取消视频导出。")
+            st.info(ui('已取消视频导出。'))
         else:
-            st.error(f"视频导出失败。{job.error}")
+            st.error(ui('视频导出失败。{}', job.error))
     else:
-        st.progress(job.progress, text=f"正在导出视频 · {job.progress:.0%}")
-        if st.button("取消视频导出"):
+        st.progress(job.progress, text=ui('正在导出视频 · {}', f'{job.progress:.0%}'))
+        if st.button(ui('取消视频导出')):
             job.cancel()
 
 
@@ -213,7 +214,7 @@ def persist_working_project():
             state.get("subtitle_settings", {}), expected_content=state["project_content"],
         )
     except (OSError, ValueError, TypeError) as error:
-        st.error(f"项目自动保存失败：{error}")
+        st.error(ui('项目自动保存失败：{}', error))
 
 def apply_interview_suggestions(dataframe, pauses):
     labels = interview_suggestions(dataframe.to_dict("records"), pauses)
@@ -421,17 +422,17 @@ show_model_wizard = not app_cfg.get("model_wizard_done") and not read_saved_conf
 
 # ----------------- 侧边栏设置与外观主题 -----------------
 with st.sidebar:
-    st.subheader("工作台设置")
+    st.subheader(ui('工作台设置'))
     theme_choice = st.selectbox(
-        "界面外观",
+        ui('界面外观'),
         ["深色", "浅色（柔和）", "跟随系统外观"],
         index=0,
         key="app_theme_mode",
         label_visibility="visible",
-        help="选择深色、浅色，或跟随系统设置。"
+        help=ui('选择深色、浅色，或跟随系统设置。')
     )
 
-    st.markdown("<br><p style='font-size:1.05rem; font-weight:700; margin-bottom:0.4rem;'>语音引擎配置</p>", unsafe_allow_html=True)
+    st.markdown(f"<br><p style='font-size:1.05rem; font-weight:700; margin-bottom:0.4rem;'>{ui('语音引擎配置')}</p>", unsafe_allow_html=True)
     
     engine_type_names = {
         "local": "本地离线引擎 (Qwen3-ASR)",
@@ -445,7 +446,7 @@ with st.sidebar:
     current_engine_idx = engine_keys.index(saved_engine)
     
     selected_engine = st.selectbox(
-        "引擎运行环境",
+        ui('引擎运行环境'),
         engine_keys,
         index=current_engine_idx,
         format_func=lambda k: engine_type_names[k],
@@ -461,7 +462,7 @@ with st.sidebar:
     if selected_res_key not in asr_choices:
         selected_res_key = PRECISE
     if selected_engine == "local":
-        selected_res_key = st.selectbox("语音识别模型", asr_choices,
+        selected_res_key = st.selectbox(ui('语音识别模型'), asr_choices,
                                         index=asr_choices.index(selected_res_key),
                                         format_func=MODELS.__getitem__, key="local_model_choice")
         if selected_res_key != app_cfg.get("local_asr", PRECISE):
@@ -475,20 +476,20 @@ with st.sidebar:
         if is_sel_ready:
             st.markdown(f"""
                 <div style="padding: 6px 10px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px; margin: 4px 0 8px 0;">
-                    <span style="font-size: 0.8rem; color: var(--badge-text-title); font-weight: 600;">本地已就绪 ({format_file_size(sel_size)}) • 可离线转写</span>
+                    <span style="font-size: 0.8rem; color: var(--badge-text-title); font-weight: 600;">{ui('本地已就绪 ({}) • 可离线转写', format_file_size(sel_size))}</span>
                 </div>
             """, unsafe_allow_html=True)
         else:
             st.markdown(f"""
                 <div style="padding: 6px 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; margin: 4px 0 8px 0;">
-                    <span style="font-size: 0.8rem; color: #f59e0b; font-weight: 600;">需要安装模型 (请打开模型管理中心) • 建议先下载</span>
+                    <span style="font-size: 0.8rem; color: #f59e0b; font-weight: 600;">{ui('需要安装模型 (请打开模型管理中心) • 建议先下载')}</span>
                 </div>
             """, unsafe_allow_html=True)
 
-        st.caption(f"模型目录 · {APP_MODELS_DIR}")
+        st.caption(ui('模型目录 · {}', APP_MODELS_DIR))
         col_models, col_default = st.columns(2)
         with col_models:
-            if st.button("选择模型文件夹", key="choose_model_dir"):
+            if st.button(ui('选择模型文件夹'), key="choose_model_dir"):
                 try:
                     parent = choose_path(directory=True)
                     if parent:
@@ -500,7 +501,7 @@ with st.sidebar:
                 except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
                     st.error(str(error))
         with col_default:
-            if st.button("恢复默认", key="default_model_dir"):
+            if st.button(ui('恢复默认'), key="default_model_dir"):
                 updated = dict(app_cfg, models_dir=DEFAULT_MODELS_DIR)
                 if save_app_config(updated):
                     st.session_state["app_config"] = updated
@@ -510,10 +511,10 @@ with st.sidebar:
         except OSError as error:
             st.warning(str(error))
     elif selected_engine == "dashscope":
-        st.markdown("""
+        st.markdown(f"""
             <div style="padding: 8px 12px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; margin: 4px 0 8px 0;">
-                <div style="font-size: 0.82rem; color: var(--info-text); font-weight: 600;">阿里百炼 (DashScope) 语音识别</div>
-                <div style="font-size: 0.73rem; color: var(--text-subtitle); margin-top: 2px;">SenseVoice / Paraformer 极速多语种与分句时码提取</div>
+                <div style="font-size: 0.82rem; color: var(--info-text); font-weight: 600;">{ui('阿里百炼 (DashScope) 语音识别')}</div>
+                <div style="font-size: 0.73rem; color: var(--text-subtitle); margin-top: 2px;">{ui('SenseVoice / Paraformer 极速多语种与分句时码提取')}</div>
             </div>
         """, unsafe_allow_html=True)
         ds_key_input = st.text_input(
@@ -521,7 +522,7 @@ with st.sidebar:
             value=app_cfg.get("dashscope_api_key", ""),
             type="password",
             placeholder="sk-...",
-            help="阿里云百炼平台 API Key"
+            help=ui('阿里云百炼平台 API Key')
         )
         if ds_key_input != app_cfg.get("dashscope_api_key"):
             app_cfg["dashscope_api_key"] = ds_key_input
@@ -536,7 +537,7 @@ with st.sidebar:
         if ds_cur_model not in dashscope_model_map:
             ds_cur_model = "paraformer-v2"
         ds_model_sel = st.selectbox(
-            "百炼识别模型",
+            ui('百炼识别模型'),
             list(dashscope_model_map.keys()),
             index=list(dashscope_model_map.keys()).index(ds_cur_model),
             format_func=lambda k: dashscope_model_map[k]
@@ -547,43 +548,43 @@ with st.sidebar:
             
         col_ds1, col_ds2 = st.columns(2)
         with col_ds1:
-            if st.button("保存配置", key="btn_save_ds", use_container_width=True):
+            if st.button(ui('保存配置'), key="btn_save_ds", use_container_width=True):
                 if save_app_config(app_cfg):
-                    st.success("设置已保存。")
+                    st.success(ui('设置已保存。'))
         with col_ds2:
-            if st.button("测试连通", key="btn_test_ds", use_container_width=True):
+            if st.button(ui('测试连通'), key="btn_test_ds", use_container_width=True):
                 if not ds_key_input:
-                    st.warning("请先输入 API Key！")
+                    st.warning(ui('请先输入 API Key！'))
                 else:
-                    with st.spinner("连通性验证中..."):
+                    with st.spinner(ui('连通性验证中...')):
                         ok, msg = test_dashscope_key(ds_key_input)
                         if ok:
                             st.success(msg)
                         else:
                             st.error(msg)
     elif selected_engine == "volcengine":
-        st.markdown("""
+        st.markdown(f"""
             <div style="padding: 8px 12px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 8px; margin: 4px 0 8px 0;">
-                <div style="font-size: 0.82rem; color: #fb923c; font-weight: 600;">火山引擎豆包语音识别</div>
-                <div style="font-size: 0.73rem; color: var(--text-subtitle); margin-top: 2px;">字节跳动语音大模型，极速流式转写与智能断句</div>
+                <div style="font-size: 0.82rem; color: #fb923c; font-weight: 600;">{ui('火山引擎豆包语音识别')}</div>
+                <div style="font-size: 0.73rem; color: var(--text-subtitle); margin-top: 2px;">{ui('字节跳动语音大模型，极速流式转写与智能断句')}</div>
             </div>
         """, unsafe_allow_html=True)
         volc_key_input = st.text_input(
-            "火山引擎 API Key / Access Token",
+            ui('火山引擎 API Key / Access Token'),
             value=app_cfg.get("volc_api_key", ""),
             type="password",
-            placeholder="输入 API Key 或 Token",
-            help="火山引擎控制台语音识别授权凭证"
+            placeholder=ui('输入 API Key 或 Token'),
+            help=ui('火山引擎控制台语音识别授权凭证')
         )
         if volc_key_input != app_cfg.get("volc_api_key"):
             app_cfg["volc_api_key"] = volc_key_input
             save_credential("volc_api_key", volc_key_input)
             
         volc_appid_input = st.text_input(
-            "App ID (应用标识)",
+            ui('App ID (应用标识)'),
             value=app_cfg.get("volc_app_id", ""),
-            placeholder="例如：1234567890 (可选)",
-            help="火山引擎语音应用 AppID"
+            placeholder=ui('例如：1234567890 (可选)'),
+            help=ui('火山引擎语音应用 AppID')
         )
         if volc_appid_input != app_cfg.get("volc_app_id"):
             app_cfg["volc_app_id"] = volc_appid_input
@@ -597,7 +598,7 @@ with st.sidebar:
         if volc_cur_res not in volc_model_map:
             volc_cur_res = "volc.bigasr.auc_turbo"
         volc_res_sel = st.selectbox(
-            "模型资源 ID",
+            ui('模型资源 ID'),
             list(volc_model_map.keys()),
             index=list(volc_model_map.keys()).index(volc_cur_res),
             format_func=lambda k: volc_model_map[k]
@@ -608,25 +609,25 @@ with st.sidebar:
             
         col_vc1, col_vc2 = st.columns(2)
         with col_vc1:
-            if st.button("保存配置", key="btn_save_vc", use_container_width=True):
+            if st.button(ui('保存配置'), key="btn_save_vc", use_container_width=True):
                 if save_app_config(app_cfg):
-                    st.success("设置已保存。")
+                    st.success(ui('设置已保存。'))
         with col_vc2:
-            if st.button("测试连通", key="btn_test_vc", use_container_width=True):
+            if st.button(ui('测试连通'), key="btn_test_vc", use_container_width=True):
                 if not volc_key_input:
-                    st.warning("请先输入 API Key！")
+                    st.warning(ui('请先输入 API Key！'))
                 else:
-                    with st.spinner("连通性验证中..."):
+                    with st.spinner(ui('连通性验证中...')):
                         ok, msg = test_volcengine_key(volc_key_input, volc_appid_input, volc_res_sel)
                         if ok:
                             st.success(msg)
                         else:
                             st.error(msg)
 
-    if st.button("重新打开 AI 配置向导", width="stretch"):
+    if st.button(ui('重新打开 AI 配置向导'), width="stretch"):
         show_model_wizard = True
 
-    with st.expander("模型管理中心", expanded=st.session_state.pop("model_center_open", False)):
+    with st.expander(ui('模型管理中心'), expanded=st.session_state.pop("model_center_open", False)):
         try:
             store = ModelStore(APP_MODELS_DIR)
         except OSError as error:
@@ -634,14 +635,14 @@ with st.sidebar:
         else:
             model_center(store, model_inventory, selected_res_key)
 
-    st.markdown("<br><p style='font-size:1.05rem; font-weight:700; margin-bottom:0.4rem;'>字幕断句设置</p>", unsafe_allow_html=True)
+    st.markdown(f"<br><p style='font-size:1.05rem; font-weight:700; margin-bottom:0.4rem;'>{ui('字幕断句设置')}</p>", unsafe_allow_html=True)
     target_max_chars = st.slider(
-        "断句时每行目标字数", 
+        ui('断句时每行目标字数'), 
         min_value=8, max_value=22, value=14, step=1,
-        help="用于自动断句。字幕是否超出安全区，以画面预览中的检查结果为准。"
+        help=ui('用于自动断句。字幕是否超出安全区，以画面预览中的检查结果为准。')
     )
 
-    if st.button("退出 CutPilot", width="stretch"):
+    if st.button(ui('退出 CutPilot'), width="stretch"):
         control = os.environ.get("CUTPILOT_EXPORT_CONTROL")
         if control:
             (Path(control) / "request-quit").touch()
@@ -649,15 +650,15 @@ with st.sidebar:
             st.session_state["confirm_exit"] = True
     if st.session_state.get("confirm_exit"):
         job = st.session_state.get("video_export")
-        if job and not job.finished and st.button("继续导出"):
+        if job and not job.finished and st.button(ui('继续导出')):
             st.session_state.pop("confirm_exit")
             st.rerun()
-        if not job or job.finished or st.button("取消导出并退出"):
+        if not job or job.finished or st.button(ui('取消导出并退出')):
             if job and not job.finished:
                 job.cancel()
                 job.thread.join(timeout=5)
                 if not job.finished:
-                    st.warning("正在等待编码器退出。")
+                    st.warning(ui('正在等待编码器退出。'))
                     st.stop()
             cancel_downloads()
             cleanup_session_temp_files()
@@ -981,17 +982,17 @@ def save_file_locally(content, default_name, ext, is_bytes=False):
         res = subprocess.run(["osascript", "-e", osa_code], capture_output=True, text=True, check=False)
         output = res.stdout.strip()
         if output == "CANCELED":
-            st.info("已取消保存操作")
+            st.info(ui('已取消保存操作'))
             return False
         elif output.startswith("ERROR:") or res.returncode != 0:
             # 回退至无进程绑定的基础 osascript 方式
             fb_res = subprocess.run(["osascript", "-e", fallback_osa], capture_output=True, text=True, check=False)
             output = fb_res.stdout.strip()
             if output == "CANCELED":
-                st.info("已取消保存操作")
+                st.info(ui('已取消保存操作'))
                 return False
             elif fb_res.returncode != 0 or not output or output.startswith("ERROR:"):
-                st.info("已取消保存或未选择路径")
+                st.info(ui('已取消保存或未选择路径'))
                 return False
 
         path = output
@@ -1003,7 +1004,7 @@ def save_file_locally(content, default_name, ext, is_bytes=False):
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             with open(path, mode, encoding=encoding) as f:
                 f.write(content)
-            st.success(f"✅ 已成功保存至: {path}")
+            st.success(ui('✅ 已成功保存至: {}', path))
             return True
         return False
     except Exception as e:
@@ -1021,10 +1022,10 @@ def save_file_locally(content, default_name, ext, is_bytes=False):
             os.makedirs(os.path.dirname(os.path.abspath(fallback_path)), exist_ok=True)
             with open(fallback_path, mode, encoding=encoding) as f:
                 f.write(content)
-            st.success(f"✅ 已备用保存至下载目录: {fallback_path}")
+            st.success(ui('✅ 已备用保存至下载目录: {}', fallback_path))
             return True
         except Exception as fb_err:
-            st.error(f"保存失败: {fb_err}")
+            st.error(ui('保存失败: {}', fb_err))
             return False
 
 def track_temp_file(path):
@@ -1362,7 +1363,7 @@ def transcribe_dashscope(api_key, wav_path, total_dur, model="paraformer-v2"):
             if poll_res.status_code == 200:
                 poll_json = poll_res.json()
                 status = poll_json.get("output", {}).get("task_status")
-                status_placeholder.info(f"⏳ 阿里百炼转写处理中 (状态: {status}, 已耗时 {int(time.time() - start_t)}s)...")
+                status_placeholder.info(ui('⏳ 阿里百炼转写处理中 (状态: {}, 已耗时 {}s)...', status, int(time.time() - start_t)))
                 if status == "SUCCEEDED":
                     status_placeholder.empty()
                     results = poll_json.get("output", {}).get("results", [])
@@ -1426,7 +1427,7 @@ def transcribe_volcengine(api_key, app_id, resource_id, wav_path, total_dur):
     curr = 0.0
     raw_segments = []
     total_steps = max(1, int((total_dur + chunk_len - 1) // chunk_len))
-    prog = st.progress(0.0, text="正在通过火山引擎豆包大模型识别...")
+    prog = st.progress(0.0, text=ui('正在通过火山引擎豆包大模型识别...'))
     step = 0
     
     while curr < total_dur:
@@ -1500,7 +1501,7 @@ def transcribe_volcengine(api_key, app_id, resource_id, wav_path, total_dur):
                 
         curr += dur
         step += 1
-        prog.progress(min(1.0, step / total_steps), text=f"火山引擎识别进度: {step}/{total_steps}")
+        prog.progress(min(1.0, step / total_steps), text=ui('火山引擎识别进度: {}/{}', step, total_steps))
         
     prog.empty()
     return raw_segments
@@ -1869,7 +1870,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
 
     progress_bar = None
     try:
-        progress_bar = st.progress(0.0, text=f"正在启动云端智能审校 (共 {total_rows} 句, {total_batches} 批)...")
+        progress_bar = st.progress(0.0, text=ui('正在启动云端智能审校 (共 {} 句, {} 批)...', total_rows, total_batches))
     except Exception:
         pass
 
@@ -1882,7 +1883,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
         if progress_bar:
             progress_bar.progress(
                 b_idx / total_batches,
-                text=f"AI 智能审校中 (第 {b_idx + 1}/{total_batches} 批: {batch_start_s:.1f}s - {batch_end_s:.1f}s)..."
+                text=ui('AI 智能审校中 (第 {}/{} 批: {}s - {}s)...', b_idx + 1, total_batches, f'{batch_start_s:.1f}', f'{batch_end_s:.1f}')
             )
 
         raw_payload = []
@@ -1918,7 +1919,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
             batch_items = repair_and_extract_json(raw_reply)
         except Exception as err:
             try:
-                st.warning(f"第 {b_idx + 1} 批云端响应异常（{str(err)}），已自动切换为本地启发式无损算法保底。")
+                st.warning(ui('第 {} 批云端响应异常（{}），已自动切换为本地启发式无损算法保底。', b_idx + 1, str(err)))
             except Exception:
                 pass
             use_fallback = True
@@ -1930,7 +1931,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
             sim = difflib.SequenceMatcher(None, clean_src, clean_rec).ratio() if clean_src else 1.0
             if sim < 0.85:
                 try:
-                    st.warning(f"第 {b_idx + 1} 批云端文本相似度偏低 ({sim * 100:.1f}%)，为防止文字失真已自动采用本地启发式保底。")
+                    st.warning(ui('第 {} 批云端文本相似度偏低 ({}%)，为防止文字失真已自动采用本地启发式保底。', b_idx + 1, f'{sim * 100:.1f}'))
                 except Exception:
                     pass
                 use_fallback = True
@@ -1957,7 +1958,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
                 )
             except Exception as val_err:
                 try:
-                    st.warning(f"第 {b_idx + 1} 批云端文本守恒校验未通过 ({val_err})，自动采用本地启发式无损保底。")
+                    st.warning(ui('第 {} 批云端文本守恒校验未通过 ({})，自动采用本地启发式无损保底。', b_idx + 1, val_err))
                 except Exception:
                     pass
                 fallback_df = local_semantic_realign(batch_df, max_chars)
@@ -1971,7 +1972,7 @@ def llm_deep_realign(api_key, df, max_chars=14, batch_size=25):
                     })
 
     if progress_bar:
-        progress_bar.progress(1.0, text="字幕断句和时间调整完成。")
+        progress_bar.progress(1.0, text=ui('字幕断句和时间调整完成。'))
         time.sleep(0.3)
         progress_bar.empty()
 
@@ -2371,9 +2372,9 @@ def generate_pure_dialogue_docx(df, media_name, fps_val):
 # ----------------- 界面主逻辑 -----------------
 project_name = st.session_state.get("media_name")
 st.title(project_name or "CutPilot Pro")
-st.caption("CutPilot Pro 2.2.1 · 字幕与粗剪" if project_name else "2.2.1 · 字幕与粗剪")
-with st.expander("原片与项目", expanded=not bool(project_name)):
-    st.caption("选择本地或外接硬盘上的原片，也可以继续已有项目。")
+st.caption(ui('CutPilot Pro 2.2.2 · 字幕与粗剪') if project_name else ui('2.2.2 · 字幕与粗剪'))
+with st.expander(ui('原片与项目'), expanded=not bool(project_name)):
+    st.caption(ui('选择本地或外接硬盘上的原片，也可以继续已有项目。'))
     col_source, col_projects = st.columns([1, 2])
     with col_projects:
         known_projects = {}
@@ -2383,9 +2384,9 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                 known_projects[saved] = saved_record["media"]["path"]
             except (OSError, ValueError, KeyError, TypeError):
                 continue
-        project_selection = st.selectbox("最近项目", [None, *known_projects],
+        project_selection = st.selectbox(ui('最近项目'), [None, *known_projects],
             format_func=lambda item: known_projects[item] if item else "选择已保存的项目")
-        if project_selection and st.button("打开项目"):
+        if project_selection and st.button(ui('打开项目')):
             try:
                 record, content = read_project_snapshot(project_selection)
                 info = probe_media(record["media"]["path"])
@@ -2393,8 +2394,8 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     raise ValueError("原片已变化，请使用原片或重新转写。")
                 set_media(info, record, project_selection, content)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
-                st.error(f"无法打开项目。请连接原素材磁盘或重新关联：{error}")
-        if project_selection and st.button("重新关联该项目的原片"):
+                st.error(ui('无法打开项目。请连接原素材磁盘或重新关联：{}', error))
+        if project_selection and st.button(ui('重新关联该项目的原片')):
             try:
                 selected = choose_path()
                 if selected:
@@ -2405,11 +2406,11 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     set_media(info, record, project_selection, content)
                     persist_working_project()
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                st.error(f"重新关联失败：{error}")
+                st.error(ui('重新关联失败：{}', error))
     with col_source:
-        typed_path = st.text_input("素材路径", placeholder="/Volumes/…/采访.mov")
-        select_source = st.button("从访达选择原片", type="primary")
-        open_path = st.button("打开路径", disabled=not typed_path.strip())
+        typed_path = st.text_input(ui('素材路径'), placeholder=ui('/Volumes/…/采访.mov'))
+        select_source = st.button(ui('从访达选择原片'), type="primary")
+        open_path = st.button(ui('打开路径'), disabled=not typed_path.strip())
         if select_source or open_path:
             try:
                 selected = choose_path() if select_source else typed_path.strip()
@@ -2421,22 +2422,22 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                         raise ValueError("同路径原片已变化，请换用另一文件名保留原项目。")
                     set_media(info, record, project_content=content)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                st.error(f"无法载入原片：{error}")
+                st.error(ui('无法载入原片：{}', error))
 
     media_info = st.session_state.get("media_info")
     if media_info:
         local_media_path = media_info["path"]
         st.markdown(f"**{Path(local_media_path).name}**")
-        st.caption(f"{media_info['width']} × {media_info['height']} · {media_info['fps']:.3f} fps · {media_info['duration']:.1f} 秒")
+        st.caption(ui('{} × {} · {} fps · {} 秒', media_info['width'], media_info['height'], f"{media_info['fps']:.3f}", f"{media_info['duration']:.1f}"))
         tracks = media_info["audio_tracks"]
         if len(tracks) > 1:
             choices = [track["index"] for track in tracks]
             labels = {track["index"]: " · ".join(filter(None, [f"音轨 {i}", track["title"],
                        track["language"], f"{track['channels']} 声道" if track["channels"] else ""]))
                       for i, track in enumerate(tracks, 1)}
-            chosen = st.selectbox("项目音轨", choices, index=choices.index(media_info["audio_index"]),
+            chosen = st.selectbox(ui('项目音轨'), choices, index=choices.index(media_info["audio_index"]),
                                   format_func=labels.get, key=f"track_{st.session_state['transcript_session']}",
-                                  help="用于试听、转写、对齐和视频导出。切换后可继续校对已有字幕。")
+                                  help=ui('用于试听、转写、对齐和视频导出。切换后可继续校对已有字幕。'))
             if chosen != media_info["audio_index"]:
                 updated = dict(media_info, audio_index=chosen)
                 try:
@@ -2445,7 +2446,7 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                             st.session_state["project_file"], updated, st.session_state["cut_data"].to_dict("records"),
                             st.session_state.get("subtitle_settings", {}), expected_content=st.session_state["project_content"])
                 except (OSError, ValueError) as error:
-                    st.error(f"音轨切换未生效：{error}")
+                    st.error(ui('音轨切换未生效：{}', error))
                     st.stop()
                 media_info = st.session_state["media_info"] = updated
                 previous_movie = st.session_state.pop("movie_preview", None)
@@ -2455,24 +2456,24 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     st.session_state.pop(key, None)
                 cleanup_session_temp_files()
         if not Path(local_media_path).is_file():
-            st.warning("原片不可用，请重新连接磁盘。已有校对结果仍可保存。")
+            st.warning(ui('原片不可用，请重新连接磁盘。已有校对结果仍可保存。'))
 
         active_engine = app_cfg.get("engine_type", "local")
         if active_engine == "dashscope":
-            btn_title = "🚀 启动阿里百炼语音识别 (云端高速)"
-            btn_tip = "当前选用【阿里百炼云端引擎】，将自动调用百炼平台语音模型处理"
+            btn_title = ui('🚀 启动阿里百炼语音识别 (云端高速)')
+            btn_tip = ui('当前选用【阿里百炼云端引擎】，将自动调用百炼平台语音模型处理')
         elif active_engine == "volcengine":
-            btn_title = "🚀 启动火山引擎语音识别 (云端高速)"
-            btn_tip = "当前选用【火山引擎豆包语音】，将自动调用字节跳动语音大模型极速处理"
+            btn_title = ui('🚀 启动火山引擎语音识别 (云端高速)')
+            btn_tip = ui('当前选用【火山引擎豆包语音】，将自动调用字节跳动语音大模型极速处理')
         else:
-            btn_title = "🚀 启动本地语音识别引擎 (纯本地)"
-            btn_tip = f"使用 {selected_res['title']} 在这台 Mac 上转写。"
+            btn_title = ui('🚀 启动本地语音识别引擎 (纯本地)')
+            btn_tip = ui('使用 {} 在这台 Mac 上转写。', selected_res['title'])
 
         col_upload1, col_upload2, col_upload3 = st.columns([1, 2, 1])
         with col_upload2:
             st.write("")
             if active_engine == "local" and not is_sel_ready:
-                st.info(f"请在模型管理中心确认下载 {selected_res['title']}，或切换到已有模型。")
+                st.info(ui('请在模型管理中心确认下载 {}，或切换到已有模型。', selected_res['title']))
             else:
                 st.caption(btn_tip)
                 
@@ -2484,7 +2485,7 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     if not tmp_wav or not os.path.exists(tmp_wav):
                         with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_wav_file:
                             tmp_wav = track_temp_file(tmp_wav_file.name)
-                        with st.spinner("正在提取音频特征..."):
+                        with st.spinner(ui('正在提取音频特征...')):
                             extract_audio(local_media_path, tmp_wav, media_info["audio_index"])
                     total_dur = get_audio_duration(tmp_wav)
                     if total_dur <= 0:
@@ -2493,26 +2494,26 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     if active_engine == "dashscope":
                         ds_key = app_cfg.get("dashscope_api_key", "").strip()
                         if not ds_key:
-                            st.error("请先在左侧边栏【语音引擎配置】中填入 DashScope API Key！")
+                            st.error(ui('请先在左侧边栏【语音引擎配置】中填入 DashScope API Key！'))
                             st.stop()
                         ds_model = app_cfg.get("dashscope_model", "paraformer-v2")
-                        with st.spinner(f"正在通过阿里百炼 ({ds_model}) 进行高精度语音转写..."):
+                        with st.spinner(ui('正在通过阿里百炼 ({}) 进行高精度语音转写...', ds_model)):
                             raw_segments = transcribe_dashscope(ds_key, tmp_wav, total_dur, model=ds_model)
                     elif active_engine == "volcengine":
                         vc_key = app_cfg.get("volc_api_key", "").strip()
                         if not vc_key:
-                            st.error("请先在左侧边栏【语音引擎配置】中填入火山引擎 API Key / Access Token！")
+                            st.error(ui('请先在左侧边栏【语音引擎配置】中填入火山引擎 API Key / Access Token！'))
                             st.stop()
                         vc_appid = app_cfg.get("volc_app_id", "").strip()
                         vc_res = app_cfg.get("volc_resource_id", "volc.bigasr.auc_turbo").strip()
-                        with st.spinner(f"正在通过火山引擎豆包语音大模型进行识别..."):
+                        with st.spinner(ui('正在通过火山引擎豆包语音大模型进行识别...')):
                             raw_segments = transcribe_volcengine(vc_key, vc_appid, vc_res, tmp_wav, total_dur)
                     else:
                         run_key = runtime_model(selected_res_key, memory_pressure(), bool(model_inventory[FAST][0]))
                         if run_key != selected_res_key:
-                            st.warning("内存压力偏高，本次任务使用已安装的轻量模型。")
+                            st.warning(ui('内存压力偏高，本次任务使用已安装的轻量模型。'))
                         repo = DOWNLOADABLE_RESOURCES[run_key]["hf_model_id"]
-                        with st.spinner(f"正在用 {MODELS[run_key]} 转写音频…"):
+                        with st.spinner(ui('正在用 {} 转写音频…', MODELS[run_key])):
                             with speech_stage(lambda: load_local_model(repo, APP_MODELS_DIR), release_model_memory) as model:
                                 raw_segments = run_base_transcribe(
                                     model, tmp_wav, min(total_dur, media_info["duration"]),
@@ -2533,19 +2534,19 @@ with st.expander("原片与项目", expanded=not bool(project_name)):
                     preview_mime = "audio/mp3" if preview_audio.endswith(".mp3") else "audio/wav"
                     st.session_state["audio_mime"] = preview_mime
 
-                    st.success("转写完毕！已载入时间码与台词。")
+                    st.success(ui('转写完毕！已载入时间码与台词。'))
                 except Exception as e:
-                    st.error(f"转写失败: {str(e)}")
+                    st.error(ui('转写失败: {}', str(e)))
 
 # ----------------- 交互与精修模块 -----------------
 if "cut_data" in st.session_state:
     fps = float(st.session_state["media_info"]["fps"])
     
     with st.container(border=True):
-        st.markdown("<div class='section-title'>试听与校对</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='section-title'>{ui('试听与校对')}</div>", unsafe_allow_html=True)
 
         if not st.session_state.get("audio_preview_path") and Path(st.session_state["media_path"]).is_file():
-            if st.button("生成试听音频"):
+            if st.button(ui('生成试听音频')):
                 try:
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as audio:
                         wav = track_temp_file(audio.name)
@@ -2555,18 +2556,18 @@ if "cut_data" in st.session_state:
                     st.session_state["audio_preview_path"] = audio_preview
                     st.session_state["audio_mime"] = "audio/mp3" if audio_preview.endswith(".mp3") else "audio/wav"
                 except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-                    st.error(f"生成试听失败：{error}")
+                    st.error(ui('生成试听失败：{}', error))
         if profile.get("interview", True):
-            with st.expander("采访精剪建议"):
-                st.caption("扫描长停顿、口头禅、重说、近似重复回答和金句候选。结果会显示在标签旁，供你试听和确认。")
-                if st.button("扫描采访精剪建议"):
+            with st.expander(ui('采访精剪建议')):
+                st.caption(ui('扫描长停顿、口头禅、重说、近似重复回答和金句候选。结果会显示在标签旁，供你试听和确认。'))
+                if st.button(ui('扫描采访精剪建议')):
                     dataframe = st.session_state["cut_data"]
                     source = Path(st.session_state["media_path"])
                     pauses = []
                     pause_error = None
                     if source.is_file():
                         try:
-                            with st.spinner("正在检查台词和原片音轨…"):
+                            with st.spinner(ui('正在检查台词和原片音轨…')):
                                 pauses = detect_silence_intervals(str(source), 1.2, -32, strict=True, audio_index=st.session_state["media_info"]["audio_index"])
                         except (RuntimeError, OSError, subprocess.SubprocessError) as error:
                             pause_error = f"未检查音频停顿：{error}"
@@ -2582,7 +2583,7 @@ if "cut_data" in st.session_state:
                 st.warning(st.session_state["interview_notice"])
             if profile.get("interview", True) and SUGGESTIONS_COLUMN in st.session_state["cut_data"]:
                 count = int(st.session_state["cut_data"][SUGGESTIONS_COLUMN].fillna("").ne("").sum())
-                st.caption(f"标出了 {count} 句。确认金句后，在「编辑全部台词、标签与时码」的标签里选择 #金句。")
+                st.caption(ui('标出了 {} 句。确认金句后，在「编辑全部台词、标签与时码」的标签里选择 #金句。', count))
 
         frame = st.session_state["cut_data"]
         audio_path = st.session_state.get("audio_preview_path") or st.session_state.get("audio_path")
@@ -2599,7 +2600,7 @@ if "cut_data" in st.session_state:
         transcript = components.declare_component("transcript", path=Path(__file__).parent / "assets/transcript")
         receipt = st.session_state.get("line_receipt") or {}
         movie_url = ""
-        if st.session_state["has_video"] and st.toggle("带字幕播放原片", value=True):
+        if st.session_state["has_video"] and st.toggle(ui('带字幕播放原片'), value=True):
             try:
                 source = check_alignment_source(st.session_state["media_info"])
                 media = st.session_state["media_info"]
@@ -2607,11 +2608,11 @@ if "cut_data" in st.session_state:
                     multiple = len(media["audio_tracks"]) > 1
                     prepare = True
                     if multiple and (media["size"] > 128 * 1024**2 or st.session_state.get("movie_preview_error")):
-                        st.caption("多音轨画面预览会在临时磁盘复制视频流，只保留项目音轨。")
-                        prepare = st.button("准备所选音轨的视频预览")
+                        st.caption(ui('多音轨画面预览会在临时磁盘复制视频流，只保留项目音轨。'))
+                        prepare = st.button(ui('准备所选音轨的视频预览'))
                     if prepare:
                         if multiple:
-                            with st.spinner("正在准备所选音轨的画面预览…"):
+                            with st.spinner(ui('正在准备所选音轨的画面预览…')):
                                 source = track_temp_file(str(selected_track_movie(media)))
                         st.session_state["movie_preview"] = MoviePreview(source)
                         st.session_state.pop("movie_preview_error", None)
@@ -2620,7 +2621,7 @@ if "cut_data" in st.session_state:
             except (ValueError, OSError) as error:
                 st.session_state["movie_preview_error"] = str(error)
             if st.session_state.get("movie_preview_error"):
-                st.warning(f"原片预览不可用：{st.session_state['movie_preview_error']}")
+                st.warning(ui('原片预览不可用：{}', st.session_state['movie_preview_error']))
         appearance = {**DEFAULT_SUBTITLE_SETTINGS, **st.session_state.get("subtitle_settings", {})}
         preview_layout = title_layout(st.session_state["media_info"], appearance["aspect"], appearance["bottom"], appearance["font"],
                                       appearance["stroke"], appearance["shadow_opacity"], appearance["shadow_offset"])
@@ -2668,26 +2669,26 @@ if "cut_data" in st.session_state:
     editor_key = f"project_editor_{st.session_state.get('editor_revision', 0)}"
     editor_state = st.session_state.get(editor_key)
     with st.container(border=True):
-        st.markdown("<div class='section-title'>调整断句与时码</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='section-title'>{ui('调整断句与时码')}</div>", unsafe_allow_html=True)
         
         col_ai1, col_ai2 = st.columns([3, 2])
         with col_ai1:
             mode_labels = {"local": "在本机处理", "cloud": "云端处理（阿里百炼，需要 API Key）"}
             realign_mode = st.radio(
-                "处理方式", list(mode_labels), format_func=mode_labels.__getitem__, horizontal=True
+                ui('处理方式'), list(mode_labels), format_func=mode_labels.__getitem__, horizontal=True
             )
             opt_key = ""
             if realign_mode == "cloud":
                 opt_key = st.text_input(
                     "DashScope API Key", value=app_cfg.get("dashscope_api_key", ""),
                     type="password", placeholder="sk-...",
-                    help="自动同步侧边栏已保存的百炼 Key",
+                    help=ui('自动同步侧边栏已保存的百炼 Key'),
                 ).strip()
         with col_ai2:
-            st.markdown("<div style='padding: 8px 12px; background: rgba(59, 130, 246, 0.08); border-radius: 8px; color: var(--primary-accent); font-size: 0.85rem; margin-bottom: 8px;'>根据停顿和语意生成断句预览。确认后才保存字幕和时码。</div>", unsafe_allow_html=True)
-            if st.button("开始调整字幕", type="primary", use_container_width=True):
+            st.markdown(f"<div style='padding: 8px 12px; background: rgba(59, 130, 246, 0.08); border-radius: 8px; color: var(--primary-accent); font-size: 0.85rem; margin-bottom: 8px;'>{ui('根据停顿和语意生成断句预览。确认后才保存字幕和时码。')}</div>", unsafe_allow_html=True)
+            if st.button(ui('开始调整字幕'), type="primary", use_container_width=True):
                 if realign_mode == "cloud" and not opt_key:
-                    st.error("请填入阿里百炼 API Key，或选择「在本机处理」。")
+                    st.error(ui('请填入阿里百炼 API Key，或选择「在本机处理」。'))
                 else:
                     st.session_state.pop("realign_preview", None)
                     current = st.session_state["cut_data"]
@@ -2695,7 +2696,7 @@ if "cut_data" in st.session_state:
                     try:
                         validate_realign_ranges(current.to_dict("records"), duration, fps)
                         if realign_mode == "local":
-                            with st.spinner("正在本机调整字幕断句和时间…"):
+                            with st.spinner(ui('正在本机调整字幕断句和时间…')):
                                 adjusted = local_semantic_realign(current, target_max_chars, merge=profile.get("enhanced", True))
                         else:
                             adjusted = llm_deep_realign(
@@ -2709,18 +2710,18 @@ if "cut_data" in st.session_state:
                             apply_interview_suggestions(adjusted, pauses)
                     except Exception as error:
                         logging.getLogger(__name__).exception("Subtitle realignment failed")
-                        st.error(f"字幕调整失败：{error}")
+                        st.error(ui('字幕调整失败：{}', error))
                     else:
                         st.session_state["realign_preview"] = dict(
                             original=current.copy(deep=True), adjusted=adjusted, editor_state=deepcopy(editor_state),
                         )
-        with st.expander("用原声校准字幕入出点"):
-            st.caption("在本机按原片音轨校准现有台词。确认前可对照原时码。")
+        with st.expander(ui('用原声校准字幕入出点')):
+            st.caption(ui('在本机按原片音轨校准现有台词。确认前可对照原时码。'))
             if not model_inventory[ALIGNER][0]:
-                st.info("请先在模型管理中心安装并启用 Qwen3-ForcedAligner。")
+                st.info(ui('请先在模型管理中心安装并启用 Qwen3-ForcedAligner。'))
             else:
-                language = st.selectbox("对齐语言", list(ALIGNMENT_LANGUAGES))
-                if st.button("生成原声对齐预览"):
+                language = st.selectbox(ui('对齐语言'), list(ALIGNMENT_LANGUAGES))
+                if st.button(ui('生成原声对齐预览')):
                     st.session_state.pop("realign_preview", None)
                     current = st.session_state["cut_data"]
                     media = st.session_state["media_info"]
@@ -2735,12 +2736,12 @@ if "cut_data" in st.session_state:
                         model, _ = find_local_resource_dir(DOWNLOADABLE_RESOURCES[ALIGNER])
                         if not model:
                             raise RuntimeError("对齐模型不可用，请检查模型目录。")
-                        progress = st.progress(0.0, text="准备对齐模型和音轨…")
+                        progress = st.progress(0.0, text=ui('准备对齐模型和音轨…'))
                         try:
                             with engine_stage(lambda: QwenSubtitleAligner(model), release_model_memory) as engine:
                                 preview = align_source_subtitles(
                                     source, rows, media["duration"], fps, engine, ALIGNMENT_LANGUAGES[language],
-                                    lambda done, total: progress.progress((done - 1) / total, text=f"正在检查第 {done} / {total} 句"),
+                                    lambda done, total: progress.progress((done - 1) / total, text=ui('正在检查第 {} / {} 句', done, total)),
                                     audio_index=media["audio_index"],
                                 )
                         finally:
@@ -2748,10 +2749,10 @@ if "cut_data" in st.session_state:
                         check_alignment_source(media)
                     except Exception as error:
                         logging.getLogger(__name__).exception("Subtitle source alignment failed")
-                        st.error(f"原声对齐失败：{error}")
+                        st.error(ui('原声对齐失败：{}', error))
                     else:
                         if preview.rows == rows:
-                            st.info(f"没有可应用的时码修改。保留原时码 {len(preview.skipped)} 句。")
+                            st.info(ui('没有可应用的时码修改。保留原时码 {} 句。', len(preview.skipped)))
                         else:
                             st.session_state["realign_preview"] = dict(
                                 original=current.copy(deep=True), adjusted=pd.DataFrame(preview.rows, index=current.index),
@@ -2764,7 +2765,7 @@ if "cut_data" in st.session_state:
             source_alignment = "skipped" in pending
             if not original.equals(st.session_state["cut_data"]) or pending["editor_state"] != editor_state:
                 st.session_state.pop("realign_preview", None)
-                st.info("原字幕已有修改，请重新生成预览。")
+                st.info(ui('原字幕已有修改，请重新生成预览。'))
             else:
                 table = adjusted[["保留", "开始(s)", "结束(s)", "标签", "台词内容"]].assign(**{
                     column: adjusted[column].map(lambda value: format_timecode(value, fps))
@@ -2772,15 +2773,15 @@ if "cut_data" in st.session_state:
                 }).rename(columns={"开始(s)": "入点", "结束(s)": "出点"})
                 if source_alignment:
                     changed = (original[["开始(s)", "结束(s)"]] != adjusted[["开始(s)", "结束(s)"]]).any(axis=1)
-                    st.caption(f"原声对齐预览 · {changed.sum()} 句待更新 · {len(pending['skipped'])} 句保留原时码")
+                    st.caption(ui('原声对齐预览 · {} 句待更新 · {} 句保留原时码', changed.sum(), len(pending['skipped'])))
                     table.insert(1, "原入点", original["开始(s)"].map(lambda value: format_timecode(value, fps)))
                     table.insert(2, "原出点", original["结束(s)"].map(lambda value: format_timecode(value, fps)))
                     table["状态"] = [pending["skipped"].get(i, "待更新" if changed.iloc[i] else "保持原时码")
                                      for i in range(len(table))]
                     changes = [i for i, flag in enumerate(changed) if flag]
-                    if st.checkbox("只看有改动的句子", value=True):
+                    if st.checkbox(ui('只看有改动的句子'), value=True):
                         table = table.loc[changed]
-                    index = st.selectbox("对照试听", changes, format_func=lambda i: f"第 {i + 1} 句 · {adjusted.iloc[i]['台词内容'][:40]}")
+                    index = st.selectbox(ui('对照试听'), changes, format_func=lambda i: f"第 {i + 1} 句 · {adjusted.iloc[i]['台词内容'][:40]}")
                     before, after = original.iloc[index], adjusted.iloc[index]
                     shifts = []
                     for column, label in (("开始(s)", "开头"), ("结束(s)", "结尾")):
@@ -2788,25 +2789,25 @@ if "cut_data" in st.session_state:
                         if delta:
                             shifts.append(f"{label}{'后移' if delta > 0 else '前移'} {abs(delta):.2f} 秒")
                     st.caption(" · ".join(shifts))
-                    if st.button("载入这句的试听片段"):
+                    if st.button(ui('载入这句的试听片段')):
                         try:
                             source = check_alignment_source(st.session_state["media_info"])
                             clips = [comparison_clip(source, row["开始(s)"], row["结束(s)"], st.session_state["media_info"]["audio_index"]) for row in (before, after)]
                             pending["clips"] = (index, clips)
                         except (OSError, ValueError, subprocess.SubprocessError) as error:
-                            st.error(f"试听片段读取失败：{error}")
+                            st.error(ui('试听片段读取失败：{}', error))
                     if pending.get("clips", (None,))[0] == index:
                         for column, label, clip in zip(st.columns(2), ("原片段", "校准后"), pending["clips"][1]):
                             column.caption(label)
                             column.audio(clip, format="audio/wav")
                 else:
-                    st.caption(f"断句预览 · {len(original)} 句 → {len(adjusted)} 句")
+                    st.caption(ui('断句预览 · {} 句 → {} 句', len(original), len(adjusted)))
                 st.dataframe(table, hide_index=True)
                 confirm, discard = st.columns(2)
-                if discard.button("放弃对齐预览" if source_alignment else "放弃断句预览"):
+                if discard.button(ui('放弃对齐预览') if source_alignment else ui('放弃断句预览')):
                     st.session_state.pop("realign_preview", None)
                     st.rerun()
-                if confirm.button(f"应用 {len(changes)} 句的时码" if source_alignment else "应用断句结果", type="primary"):
+                if confirm.button(ui('应用 {} 句的时码', len(changes)) if source_alignment else ui('应用断句结果'), type="primary"):
                     try:
                         project = Path(st.session_state["project_file"])
                         media = st.session_state["media_info"]
@@ -2817,7 +2818,7 @@ if "cut_data" in st.session_state:
                             expected_content=st.session_state["project_content"],
                         )
                     except (OSError, ValueError, TypeError) as error:
-                        st.error(f"字幕结果未保存：{error}")
+                        st.error(ui('字幕结果未保存：{}', error))
                     else:
                         st.session_state.pop("realign_preview", None)
                         st.session_state["cut_data"] = adjusted
@@ -2825,13 +2826,13 @@ if "cut_data" in st.session_state:
                         st.session_state["editor_revision"] = st.session_state.get("editor_revision", 0) + 1
                         st.rerun()
 
-    with st.expander("批量编辑台词"):
+    with st.expander(ui('批量编辑台词')):
         state = st.session_state
         notice = state.pop("batch_notice", None)
         if notice:
             st.success(notice)
         undo = state.get("batch_undo")
-        if undo and st.button(f"撤销上次批量修改（{len(undo)} 句）"):
+        if undo and st.button(ui('撤销上次批量修改（{} 句）', len(undo))):
             try:
                 apply_batch(state, undo)
             except (OSError, ValueError, TypeError) as error:
@@ -2841,21 +2842,21 @@ if "cut_data" in st.session_state:
                 state["batch_notice"] = f"已撤销 {len(undo)} 句的批量修改"
                 st.rerun()
 
-        operation = st.radio("批量操作", ("查找与替换", "删除标点"), horizontal=True)
+        operation = st.radio(ui('批量操作'), ("查找与替换", "删除标点"), horizontal=True)
         if operation == "查找与替换":
             left, right = st.columns(2)
-            query = left.text_input("要查找的文字")
-            replacement = right.text_input("替换为", placeholder="留空会删除匹配的文字")
+            query = left.text_input(ui('要查找的文字'))
+            replacement = right.text_input(ui('替换为'), placeholder=ui('留空会删除匹配的文字'))
             changes = batch_changes(state["cut_data"], lambda text: text.replace(query, replacement)) if query else []
         else:
-            st.caption("保留字幕里的手工换行。")
+            st.caption(ui('保留字幕里的手工换行。'))
             changes = batch_changes(state["cut_data"], remove_punctuation)
 
-        st.caption(f"将修改 {len(changes)} 句")
+        st.caption(ui('将修改 {} 句', len(changes)))
         if changes:
             st.dataframe([{"第几句": index + 1, "原台词": before, "修改后": after}
                           for index, _, before, after in changes[:5]], hide_index=True)
-            if st.button(f"应用到 {len(changes)} 句"):
+            if st.button(ui('应用到 {} 句', len(changes))):
                 try:
                     state["batch_undo"] = apply_batch(state, changes)
                 except (OSError, ValueError, TypeError) as error:
@@ -2865,7 +2866,7 @@ if "cut_data" in st.session_state:
                     st.rerun()
 
     # ----------------- 最终场记编辑表格 -----------------
-    with st.expander("编辑全部台词、标签与时码"):
+    with st.expander(ui('编辑全部台词、标签与时码')):
         if "editor_source" not in st.session_state:
             st.session_state["editor_source"] = st.session_state["cut_data"].copy(deep=True)
         raw_editor = st.session_state["editor_source"]
@@ -2874,18 +2875,18 @@ if "cut_data" in st.session_state:
         for column in time_columns:
             draft_editor[column] = raw_editor[column].map(lambda value: format_timecode(value, fps))
         draft_editor.insert(0, "句号", range(1, len(draft_editor) + 1))
-        st.caption("入点、出点使用 时:分:秒:帧。句号与下方的检查结果一致。")
+        st.caption(ui('入点、出点使用 时:分:秒:帧。句号与下方的检查结果一致。'))
         edited = st.data_editor(
             draft_editor,
             key=editor_key,
             column_config={
-                "句号": st.column_config.NumberColumn("句号", width=45, disabled=True),
-                "保留": st.column_config.CheckboxColumn("保留", default=True, width="small"),
-                "标签": st.column_config.SelectboxColumn("标签", options=["#普通", "#金句", "#核心观点", "#废话冗余", "#需B-Roll", "#引言", "#争议点", "#长停顿", "#口头禅", "#重说", "#近似重复回答"], width=90),
-                SUGGESTIONS_COLUMN: st.column_config.TextColumn("精剪建议", disabled=True, width="large"),
-                "开始(s)": st.column_config.TextColumn("入点", width=105),
-                "结束(s)": st.column_config.TextColumn("出点", width=105),
-                "台词内容": st.column_config.TextColumn("台词内容", width="large"),
+                "句号": st.column_config.NumberColumn(ui('句号'), width=45, disabled=True),
+                "保留": st.column_config.CheckboxColumn(ui('保留'), default=True, width="small"),
+                "标签": st.column_config.SelectboxColumn(ui('标签'), options=["#普通", "#金句", "#核心观点", "#废话冗余", "#需B-Roll", "#引言", "#争议点", "#长停顿", "#口头禅", "#重说", "#近似重复回答"], width=90),
+                SUGGESTIONS_COLUMN: st.column_config.TextColumn(ui('精剪建议'), disabled=True, width="large"),
+                "开始(s)": st.column_config.TextColumn(ui('入点'), width=105),
+                "结束(s)": st.column_config.TextColumn(ui('出点'), width=105),
+                "台词内容": st.column_config.TextColumn(ui('台词内容'), width="large"),
             },
             use_container_width=True,
             hide_index=True,
@@ -2908,15 +2909,15 @@ if "cut_data" in st.session_state:
         editor_changed = not st.session_state["cut_data"].equals(result)
         st.session_state["cut_data"] = result
         if editor_errors:
-            st.error("有时码无法读取，原时间已保留。请更正下列单元格。")
+            st.error(ui('有时码无法读取，原时间已保留。请更正下列单元格。'))
             st.dataframe(pd.DataFrame(editor_errors, columns=["句号", "问题"]), hide_index=True)
 
     with st.container(border=True):
-        st.subheader("字幕预览与安全区")
+        st.subheader(ui('字幕预览与安全区'))
         media_info = st.session_state["media_info"]
         defaults = DEFAULT_SUBTITLE_SETTINGS
         settings = {**defaults, **st.session_state.get("subtitle_settings", {})}
-        if st.button("恢复默认参数"):
+        if st.button(ui('恢复默认参数')):
             settings = defaults.copy()
             st.session_state["subtitle_reset_count"] = st.session_state.get("subtitle_reset_count", 0) + 1
         revision = st.session_state.get("editor_revision", 0)
@@ -2924,23 +2925,23 @@ if "cut_data" in st.session_state:
         col_ratio, col_margin, col_size, col_stroke = st.columns(4)
         aspects = ["跟随原片", "16:9", "9:16"]
         with col_ratio:
-            aspect = st.selectbox("输出画布", aspects, index=aspects.index(settings["aspect"]),
+            aspect = st.selectbox(ui('输出画布'), aspects, index=aspects.index(settings["aspect"]),
                                   key=f"aspect_{controls_key}", on_change=save_preview_setting, args=("aspect", f"aspect_{controls_key}"))
         with col_margin:
-            margin = st.slider("字幕底边距画面底边 (%)", 3, 35, settings["bottom"],
+            margin = st.slider(ui('字幕底边距画面底边 (%)'), 3, 35, settings["bottom"],
                                key=f"margin_{controls_key}", on_change=save_preview_setting, args=("bottom", f"margin_{controls_key}"))
         with col_size:
-            font_percent = st.slider("字号大小", 2.0, 9.0, settings["font"], step=.1,
+            font_percent = st.slider(ui('字号大小'), 2.0, 9.0, settings["font"], step=.1,
                                      format="%.1f%%", key=f"font_{controls_key}", on_change=save_preview_setting, args=("font", f"font_{controls_key}"))
         with col_stroke:
-            stroke = st.slider("黑色描边厚度（像素）", 0, 12, settings["stroke"],
+            stroke = st.slider(ui('黑色描边厚度（像素）'), 0, 12, settings["stroke"],
                                key=f"stroke_{controls_key}", on_change=save_preview_setting, args=("stroke", f"stroke_{controls_key}"))
         strength, distance = st.columns(2)
-        opacity = strength.slider("黑色阴影不透明度（%）", 0, 100, settings["shadow_opacity"], key=f"opacity_{controls_key}", on_change=save_preview_setting, args=("shadow_opacity", f"opacity_{controls_key}"))
-        offset = distance.slider("阴影向右下偏移（像素）", 0, 24, settings["shadow_offset"], key=f"offset_{controls_key}", on_change=save_preview_setting, args=("shadow_offset", f"offset_{controls_key}"))
+        opacity = strength.slider(ui('黑色阴影不透明度（%）'), 0, 100, settings["shadow_opacity"], key=f"opacity_{controls_key}", on_change=save_preview_setting, args=("shadow_opacity", f"opacity_{controls_key}"))
+        offset = distance.slider(ui('阴影向右下偏移（像素）'), 0, 24, settings["shadow_offset"], key=f"offset_{controls_key}", on_change=save_preview_setting, args=("shadow_offset", f"offset_{controls_key}"))
         layout = title_layout(media_info, aspect, margin, font_percent, stroke, opacity, offset)
         with col_size:
-            st.caption(f"当前画布字号 {layout['font_size']} px")
+            st.caption(ui('当前画布字号 {} px', layout['font_size']))
         layout_settings = dict(aspect=aspect, bottom=margin, font=font_percent, stroke=stroke, shadow_opacity=opacity, shadow_offset=offset)
         if editor_changed or layout_settings != st.session_state.get("subtitle_settings"):
             st.session_state["subtitle_settings"] = layout_settings
@@ -2958,31 +2959,31 @@ if "cut_data" in st.session_state:
         invalid_time = bool(editor_errors or time_issues)
         source_available = Path(media_info["path"]).is_file()
         block_timeline = invalid_time or not source_available
-        st.caption("青色线为标题安全区（四边各 10%）。标题安全区按输出画布计算。")
+        st.caption(ui('青色线为标题安全区（四边各 10%）。标题安全区按输出画布计算。'))
         if issues:
-            st.warning(f"发现 {len(issues)} 项字幕或时间码问题")
-            with st.expander("查看检查结果"):
+            st.warning(ui('发现 {} 项字幕或时间码问题', len(issues)))
+            with st.expander(ui('查看检查结果')):
                 st.dataframe(pd.DataFrame(issues, columns=["句号", "问题"]), hide_index=True)
                 layout_lines = sorted({line for line, issue in issues if issue == "超过两行" or "标题安全区" in issue})
                 if layout_lines:
-                    line = st.selectbox("定位排版问题", layout_lines, format_func=lambda n: f"第 {n} 句 · {rows[n-1]['台词内容'][:36]}")
-                    if st.button("去校对这句字幕"):
+                    line = st.selectbox(ui('定位排版问题'), layout_lines, format_func=lambda n: f"第 {n} 句 · {rows[n-1]['台词内容'][:36]}")
+                    if st.button(ui('去校对这句字幕')):
                         st.session_state["line_focus"] = dict(index=line-1, token=uuid.uuid4().hex)
                         st.rerun()
         elif rows:
-            st.success("保留字幕全部位于标题安全区。")
+            st.success(ui('保留字幕全部位于标题安全区。'))
         if time_issues:
             st.markdown('<span id="repair-subtitle-timing"></span>', unsafe_allow_html=True)
-            st.markdown("**修正字幕时码**")
+            st.markdown(ui('**修正字幕时码**'))
             maximum = format_timecode(last_frame_boundary(duration, fps), fps)
-            st.caption(f"素材可用时码 00:00:00:00 ～ {maximum}")
+            st.caption(ui('素材可用时码 00:00:00:00 ～ {}', maximum))
             problem_rows = sorted({line - 1 for line, _ in time_issues})
             repair_index = st.selectbox(
-                "选择有问题的句子", problem_rows,
+                ui('选择有问题的句子'), problem_rows,
                 format_func=lambda i: f"第 {i+1} 句 · {str(rows[i]['台词内容'])[:48]}",
                 key=f"repair_index_{revision}",
             )
-            if st.button("在校对区定位这句"):
+            if st.button(ui('在校对区定位这句')):
                 st.session_state["line_focus"] = dict(index=repair_index, token=uuid.uuid4().hex)
                 st.rerun()
             row = rows[repair_index]
@@ -2992,20 +2993,20 @@ if "cut_data" in st.session_state:
                     st.write(message)
             clamped = clamp_subtitle_range(start, end, duration, fps)
             if clamped:
-                st.caption(f"裁回素材范围后：{format_timecode(clamped[0], fps)} ～ {format_timecode(clamped[1], fps)}")
-                if st.button("把这句裁回素材范围", key=f"clamp_{revision}_{repair_index}"):
+                st.caption(ui('裁回素材范围后：{} ～ {}', format_timecode(clamped[0], fps), format_timecode(clamped[1], fps)))
+                if st.button(ui('把这句裁回素材范围'), key=f"clamp_{revision}_{repair_index}"):
                     frame = st.session_state["cut_data"]
                     for column, value in zip(time_columns, clamped):
                         frame.at[frame.index[repair_index], column] = value
                     refresh_edited_project()
             repair_in, repair_out = st.columns(2)
             with repair_in:
-                new_start = st.text_input("修正入点", value=format_timecode(start, fps),
+                new_start = st.text_input(ui('修正入点'), value=format_timecode(start, fps),
                                           key=f"repair_in_{revision}_{repair_index}")
             with repair_out:
-                new_end = st.text_input("修正出点", value=format_timecode(end, fps),
+                new_end = st.text_input(ui('修正出点'), value=format_timecode(end, fps),
                                         key=f"repair_out_{revision}_{repair_index}")
-            if st.button("保存这句时码", key=f"save_repair_{revision}_{repair_index}"):
+            if st.button(ui('保存这句时码'), key=f"save_repair_{revision}_{repair_index}"):
                 try:
                     fixed = parse_timecode(new_start, fps), parse_timecode(new_end, fps)
                     if not 0 <= fixed[0] < fixed[1] <= duration + .001:
@@ -3018,45 +3019,45 @@ if "cut_data" in st.session_state:
                         frame.at[frame.index[repair_index], column] = value
                     refresh_edited_project()
         if rows:
-            row_index = st.selectbox("预览台词", range(len(rows)),
+            row_index = st.selectbox(ui('预览台词'), range(len(rows)),
                                      format_func=lambda i: f"{i + 1:03d} · {str(rows[i]['台词内容'])[:60]}")
-            if st.checkbox("显示画面预览"):
+            if st.checkbox(ui('显示画面预览')):
                 row = rows[row_index]
                 try:
                     image = render_preview(media_info, float(row["开始(s)"]), str(row["台词内容"]) if row["保留"] else "", layout)
-                    st.image(image, caption=f"{layout['width']} × {layout['height']} · 字幕布局预览")
+                    st.image(image, caption=ui('{} × {} · 字幕布局预览', layout['width'], layout['height']))
                 except (ValueError, OSError, subprocess.SubprocessError) as error:
-                    st.warning(f"无法显示原片预览：{error}")
+                    st.warning(ui('无法显示原片预览：{}', error))
 
     # ----------------- 导出模块 -----------------
     with st.container(border=True):
-        st.markdown("<div class='section-title'>导出时间线、场记和字幕</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='section-title'>{ui('导出时间线、场记和字幕')}</div>", unsafe_allow_html=True)
         
-        tab_nle, tab_doc, tab_sub, tab_video = st.tabs(["剪辑时间线", "场记文档", "字幕文件（SRT / VTT）", "带字幕的视频"])
+        tab_nle, tab_doc, tab_sub, tab_video = st.tabs([ui('剪辑时间线'), ui('场记文档'), ui('字幕文件（SRT / VTT）'), ui('带字幕的视频')])
 
         with tab_nle:
             if not source_available:
-                st.warning("原片未连接，请重新连接素材后再导出时间线。")
+                st.warning(ui('原片未连接，请重新连接素材后再导出时间线。'))
             if time_issues:
                 lines = "、".join(str(line) for line in sorted({line for line, _ in time_issues}))
-                st.warning(f"第 {lines} 句有时码问题，修正后即可导出。")
-                st.markdown("[返回第 5 部分「修正字幕时码」](#repair-subtitle-timing)")
+                st.warning(ui('第 {} 句有时码问题，修正后即可导出。', lines))
+                st.markdown(ui('[返回第 5 部分「修正字幕时码」](#repair-subtitle-timing)'))
             if editor_errors:
-                st.warning("请先修正第 4 部分中无法读取的时码。")
-            st.caption("字幕位置请在目标剪辑软件中开启安全区复核。")
+                st.warning(ui('请先修正第 4 部分中无法读取的时码。'))
+            st.caption(ui('字幕位置请在目标剪辑软件中开启安全区复核。'))
             st.markdown("<br/>", unsafe_allow_html=True)
             col_n1, col_n2, col_n3 = st.columns(3)
             has_video = st.session_state.get("has_video", True)
             with col_n1:
-                if st.button("Final Cut Pro 时间线", disabled=block_timeline, use_container_width=True):
+                if st.button(ui('Final Cut Pro 时间线'), disabled=block_timeline, use_container_width=True):
                     fcpxml_str = generate_fcpxml(st.session_state["cut_data"], st.session_state["media_path"], fps, has_video, media_info, layout)
                     save_file_locally(fcpxml_str, f"{os.path.splitext(st.session_state['media_name'])[0]}_FCP", ".fcpxml")
             with col_n2:
-                if st.button("Premiere Pro 原片字幕（.srt）", disabled=invalid_time, use_container_width=True):
+                if st.button(ui('Premiere Pro 原片字幕（.srt）'), disabled=invalid_time, use_container_width=True):
                     pr_srt_str = generate_srt(st.session_state["cut_data"])
                     save_file_locally(pr_srt_str, f"{os.path.splitext(st.session_state['media_name'])[0]}_Premiere_原片", ".srt")
             with col_n3:
-                if st.button("DaVinci Resolve 时间线", disabled=block_timeline, use_container_width=True):
+                if st.button(ui('DaVinci Resolve 时间线'), disabled=block_timeline, use_container_width=True):
                     # DaVinci Resolve 导入带有原生 Basic Title 字幕轨的 FCPXML
                     resolve_xml_str = generate_fcpxml(st.session_state["cut_data"], st.session_state["media_path"], fps, has_video, media_info, layout)
                     save_file_locally(resolve_xml_str, f"{os.path.splitext(st.session_state['media_name'])[0]}_Resolve", ".fcpxml")
@@ -3065,53 +3066,53 @@ if "cut_data" in st.session_state:
             st.markdown("<br/>", unsafe_allow_html=True)
             col_d1, col_d2, col_d3, col_d4 = st.columns(4)
             with col_d1:
-                if st.button("纯台词文本 (.txt)", use_container_width=True):
+                if st.button(ui('纯台词文本 (.txt)'), use_container_width=True):
                     pure_txt = "\n".join(st.session_state["cut_data"][st.session_state["cut_data"]["保留"]]["台词内容"].tolist())
                     save_file_locally(pure_txt, f"{os.path.splitext(st.session_state['media_name'])[0]}_dialogue", ".txt")
             with col_d2:
-                if st.button("时码场记本 (.txt)", use_container_width=True):
+                if st.button(ui('时码场记本 (.txt)'), use_container_width=True):
                     tc_txt = ""
                     for _, r in st.session_state["cut_data"].iterrows():
                         if r["保留"]:
                             tc_txt += f"[{format_timecode(r['开始(s)'], fps)} - {format_timecode(r['结束(s)'], fps)}] [{r.get('标签', '')}] {r['台词内容']}\n"
                     save_file_locally(tc_txt, f"{os.path.splitext(st.session_state['media_name'])[0]}_timecode", ".txt")
             with col_d3:
-                if st.button("排版场记表 (.docx)", use_container_width=True):
+                if st.button(ui('排版场记表 (.docx)'), use_container_width=True):
                     docx_bytes = generate_docx(st.session_state["cut_data"], st.session_state["media_name"], fps)
                     save_file_locally(docx_bytes, f"{os.path.splitext(st.session_state['media_name'])[0]}_场记表", ".docx", is_bytes=True)
             with col_d4:
-                if st.button("纯台词文稿 (.docx)", use_container_width=True):
+                if st.button(ui('纯台词文稿 (.docx)'), use_container_width=True):
                     dialogue_docx_bytes = generate_pure_dialogue_docx(st.session_state["cut_data"], st.session_state["media_name"], fps)
                     save_file_locally(dialogue_docx_bytes, f"{os.path.splitext(st.session_state['media_name'])[0]}_纯台词文稿", ".docx", is_bytes=True)
                 
         with tab_sub:
-            target = st.radio("字幕要配哪条视频？", ("原始素材", "CutPilot 粗剪时间线"), horizontal=True)
+            target = st.radio(ui('字幕要配哪条视频？'), ("原始素材", "CutPilot 粗剪时间线"), horizontal=True)
             rough = target == "CutPilot 粗剪时间线"
             timing_fps = fps if rough else None
             timing_suffix = "粗剪" if rough else "原片"
-            st.caption("粗剪字幕随保留片段顺序接排。" if rough else "原片字幕沿用素材时码。")
+            st.caption(ui('粗剪字幕随保留片段顺序接排。') if rough else ui('原片字幕沿用素材时码。'))
             subtitle_rows = st.session_state["cut_data"]
             col_s1, col_s2 = st.columns(2)
             with col_s1:
-                if st.button("导出视频字幕（.srt）", disabled=invalid_time, use_container_width=True):
+                if st.button(ui('导出视频字幕（.srt）'), disabled=invalid_time, use_container_width=True):
                     srt_str = generate_srt(subtitle_rows, timing_fps)
                     save_file_locally(srt_str, f"{os.path.splitext(st.session_state['media_name'])[0]}_{timing_suffix}", ".srt")
             with col_s2:
-                if st.button("导出网页字幕（.vtt）", disabled=invalid_time, use_container_width=True):
+                if st.button(ui('导出网页字幕（.vtt）'), disabled=invalid_time, use_container_width=True):
                     vtt_str = generate_vtt(subtitle_rows, timing_fps)
                     save_file_locally(vtt_str, f"{os.path.splitext(st.session_state['media_name'])[0]}_{timing_suffix}", ".vtt")
 
 
         with tab_video:
-            st.caption("导出完整原片为 MP4，使用当前字幕画布与样式。只有标记为「保留」的字幕会显示。")
+            st.caption(ui('导出完整原片为 MP4，使用当前字幕画布与样式。只有标记为「保留」的字幕会显示。'))
             has_cues = any(row["保留"] and str(row["台词内容"]).strip() for row in rows)
             disabled = block_timeline or not media_info["has_video"] or not has_cues
             if not media_info["has_video"]:
-                st.info("请选择带画面的素材。")
+                st.info(ui('请选择带画面的素材。'))
             elif invalid_time:
-                st.warning("请先在「字幕预览与安全区」修正无效时码。")
+                st.warning(ui('请先在「字幕预览与安全区」修正无效时码。'))
             elif not source_available:
-                st.warning("请重新连接原片，再导出视频。")
+                st.warning(ui('请重新连接原片，再导出视频。'))
             elif not has_cues:
-                st.info("请先保留至少一句字幕。")
+                st.info(ui('请先保留至少一句字幕。'))
             show_video_export(media_info, rows, layout, disabled)
