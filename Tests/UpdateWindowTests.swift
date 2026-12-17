@@ -50,7 +50,22 @@ struct UpdateWindowTests {
         menu.performActionForItem(at: 0)
         precondition(panel.isVisible)
         print("PASS native settings window, Later, and manual check reuse")
+        let about = NSMenu()
+        center.addAboutItem(to: about)
+        about.performActionForItem(at: 0)
+        guard let credits = app.windows.first(where: { $0.title == "关于 CutPilot Pro" && $0.isVisible }) else {
+            fatalError("Missing About window")
+        }
+        center.changeLanguage(.english)
+        precondition(credits.title == "About CutPilot Pro")
+        center.changeLanguage(.traditional)
+        precondition(credits.title == "關於 CutPilot Pro")
+        credits.close()
+        about.performActionForItem(at: 0)
+        precondition(credits.isVisible)
         center.stop()
+        precondition(!credits.isVisible)
+        print("PASS About window, localization, reopen and shutdown")
         precondition(!panel.isVisible)
     }
 }

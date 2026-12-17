@@ -1,4 +1,4 @@
-# CutPilot Pro 2.2.3 · Build 224
+# CutPilot Pro 2.2.3 · Build 225
 
 CutPilot Pro 是一款为采访、纪录片和长访谈设计的 macOS 字幕与粗剪工具。这个测试版本面向 Apple Silicon 和 macOS 15 及以上系统。
 
@@ -6,6 +6,25 @@ CutPilot Pro 是一款为采访、纪录片和长访谈设计的 macOS 字幕与
 - **逐句校对**　在视频旁搜索台词、重听单句、修改文字和标记保留状态。多音轨项目的试听、转写、对齐和视频导出使用同一条音轨。
 - **字幕排版**　预览断行、底边距、描边、阴影和安全区。可选用 Qwen3-ForcedAligner 对照原声，确认后应用时间码。
 - **导出**　支持 FCPXML、场记文档、SRT、VTT 和烧录字幕的 MP4。MP4 保留完整原片，只显示保留的字幕。选择「跟随原片」可保留原片尺寸。横屏和竖屏预设分别为 1920 × 1080 和 1080 × 1920。
+
+## 创作者与致谢 · Credits
+
+**[Simon Zhang](https://github.com/zjc1991218-bot)** · 创作者与主要开发者 · Creator & Lead Developer
+
+[![OpenAI Codex](https://img.shields.io/badge/OpenAI-Codex-20252B?style=flat-square)](https://openai.com/codex/)
+[![Google Antigravity](https://img.shields.io/badge/Google-Antigravity-3367D6?style=flat-square)](https://antigravity.google/)
+[![Swift](https://img.shields.io/badge/Swift-AppKit-F05138?style=flat-square)](https://www.swift.org/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square)](https://www.python.org/)
+
+| 项目 | 用途 |
+|---|---|
+| [OpenAI Codex](https://openai.com/codex/) · [Google Antigravity](https://antigravity.google/) | AI 辅助开发 |
+| [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) · Qwen3-ForcedAligner | 语音转写与字幕时间对齐 |
+| [PyTorch](https://pytorch.org/) | 本地模型推理 |
+| [FFmpeg](https://ffmpeg.org/) | 音视频处理与字幕烧录 |
+| Swift · [Streamlit](https://streamlit.io/) | 原生窗口与剪辑工作台 |
+
+在 macOS 的「CutPilot Pro → 关于 CutPilot Pro → 致谢」中也可查看开发信息。
 
 ## 界面语言与更新
 
@@ -40,9 +59,15 @@ swiftc -target arm64-apple-macosx15.0 -module-cache-path "$work/cache" CutPilot.
 
 ## Source layout
 
-CutPilot Pro runs on Apple silicon with macOS 15 or later. Build 224 uses a Swift/AppKit launcher and a local Streamlit workspace. The commands above use the runtime from an installed test build.
+CutPilot Pro runs on Apple silicon with macOS 15 or later. Build 225 uses a Swift/AppKit launcher and a local Streamlit workspace. The commands above use the runtime from an installed test build.
 
 - `CutPilot.swift` builds the executable at `Contents/MacOS/CutPilot`. Use `Info.plist` in `Contents`.
 - Place `app_latest.py`, `cutpilot_*.py`, `cutpilot_model_manifest.json`, the JSON catalogs in `assets/`, `ReleaseNotes.txt`, `assets/logo.png` and `assets/transcript/` under `Contents/Resources`, preserving relative paths. Copy `assets/AppIcon.icns` to `Contents/Resources/AppIcon.icns`.
 - The launcher expects `runtime/bin/python3`, `bin/ffmpeg` with libass and libx264, and `bin/ffprobe` under Resources. Model weights are installed separately through Model Manager.
 - `app.py` forwards to the current workspace. The older Python desktop and PyInstaller scripts describe the 1.x packaging process.
+
+## 提交署名
+
+Git 保留实际提交者身份。使用 AI 辅助时用 `AI-Assisted-by` 记录工具名。GitHub Contributors 根据提交历史计算。
+
+新克隆可在仓库根目录执行 `test ! -e .git/hooks/commit-msg && cp scripts/commit-msg .git/hooks/commit-msg` 启用本地署名。已配置其他 hooks 路径时请沿用自己的配置。钩子依据 Codex 或 Claude Code 的会话标志识别工具。使用 Antigravity 时可在该会话执行 `export CUTPILOT_AI_TOOL=antigravity`，纯人工提交可用 `CUTPILOT_AI_TOOL=none git commit`。通过 API 创建提交时，在提交正文末尾单独填写实际参与的工具。

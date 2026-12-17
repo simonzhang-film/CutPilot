@@ -59,6 +59,7 @@ final class UpdateCenter: NSObject, ObservableObject {
     private let fetch: () async throws -> PublishedUpdate?
     private var task: Task<Void, Never>?
     private var window: NSWindow?
+    private var aboutPanel: NSWindow?
     private weak var checkItem: NSMenuItem?
     private weak var host: NSWindow?
     private var normalTitle = ""
@@ -80,8 +81,29 @@ final class UpdateCenter: NSObject, ObservableObject {
 
     func changeLanguage(_ next: InterfaceLanguage) {
         language = next
+        aboutPanel?.title = text("关于 CutPilot Pro", "About CutPilot Pro")
         window?.title = text("软件更新", "Software Update")
         announce(announced)
+    }
+
+    func addAboutItem(to menu: NSMenu) {
+        menu.addItem(withTitle: text("关于 CutPilot Pro", "About CutPilot Pro"),
+                     action: #selector(showAbout), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+    }
+
+    @objc private func showAbout() {
+        if aboutPanel == nil {
+            let controller = NSHostingController(rootView: AboutCutPilot(center: self))
+            let panel = NSWindow(contentViewController: controller)
+            panel.styleMask = [.titled, .closable, .miniaturizable]
+            panel.setContentSize(controller.view.fittingSize)
+            panel.title = text("关于 CutPilot Pro", "About CutPilot Pro")
+            panel.isReleasedWhenClosed = false
+            panel.center()
+            aboutPanel = panel
+        }
+        aboutPanel?.makeKeyAndOrderFront(nil)
     }
 
     func addMenu(to menu: NSMenu) {
@@ -101,7 +123,7 @@ final class UpdateCenter: NSObject, ObservableObject {
         check(manual: false)
     }
 
-    @objc private func manual() {
+    @objc fileprivate func manual() {
         show()
         check(manual: true)
     }
@@ -175,6 +197,8 @@ final class UpdateCenter: NSObject, ObservableObject {
         task = nil
         window?.orderOut(nil)
         window = nil
+        aboutPanel?.orderOut(nil)
+        aboutPanel = nil
     }
 }
 
@@ -265,5 +289,49 @@ private struct UpdateView: View {
                 }.buttonStyle(.borderedProminent).disabled(busy)
             }
         }.padding(24).frame(width: 604, height: 500)
+    }
+}
+
+private struct AboutCutPilot: View {
+    @ObservedObject var center: UpdateCenter
+    @State private var expanded = false
+    private func t(_ zh: String, _ en: String) -> String { center.text(zh, en) }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable().frame(width: 88, height: 88)
+            VStack(spacing: 5) {
+                Text("CutPilot Pro").font(.system(size: 26, weight: .bold))
+                Text(t("版本 ", "Version ") + (center.installed?.display ?? "—"))
+                    .foregroundStyle(.secondary).monospacedDigit()
+            }
+            Text(t("创作者与主要开发者", "Creator & Lead Developer") + "  ·  Simon Zhang")
+                .font(.headline)
+            VStack(spacing: 9) {
+                Text(t("AI 辅助开发", "AI-assisted development")).foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    Link("OpenAI Codex", destination: URL(string: "https://openai.com/codex/")!)
+                    Link("Google Antigravity", destination: URL(string: "https://antigravity.google/")!)
+                }
+                Divider()
+                if expanded {
+                    Text(t("Qwen · 语音转写与字幕对齐", "Qwen · Transcription and alignment"))
+                    Text(t("PyTorch · 本地推理", "PyTorch · On-device inference"))
+                    Text(t("FFmpeg · 音视频处理", "FFmpeg · Audio and video processing"))
+                    Text(t("Swift 与 Streamlit · 应用界面", "Swift and Streamlit · User interface"))
+                } else {
+                    Text("Qwen   ·   PyTorch   ·   FFmpeg").foregroundStyle(.secondary)
+                }
+            }.padding(14).frame(maxWidth: .infinity).background(.background, in: RoundedRectangle(cornerRadius: 12))
+            HStack {
+                Link("GitHub", destination: UpdateFeed.releases.deletingLastPathComponent())
+                Spacer()
+                Button(expanded ? t("收起致谢", "Hide Credits") : t("致谢", "Credits")) { expanded.toggle() }
+                Button(t("检查更新…", "Check for Updates…")) { center.manual() }
+                    .buttonStyle(.borderedProminent)
+            }
+            Text("© 2026 Simon Zhang").font(.caption).foregroundStyle(.secondary)
+        }.padding(24).frame(width: 434).fixedSize(horizontal: false, vertical: true)
     }
 }
