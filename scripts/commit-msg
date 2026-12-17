@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local commit-msg hook. Never alter the Git author or claim a human co-author.
+# Record AI assistance without changing the Git author.
 set -eu
 case "$(head -n 1 "$1")" in
     Merge\ *|Revert\ *|fixup\!*|squash\!*) exit 0 ;;
@@ -17,3 +17,8 @@ case "${CUTPILOT_AI_TOOL:-auto}" in
     *) exit 0 ;;
 esac
 git interpret-trailers --in-place --if-exists addIfDifferent --trailer "AI-Assisted-by: $tool" "$1"
+
+if [ "$tool" = 'OpenAI Codex' ]; then
+    git interpret-trailers --in-place --if-exists addIfDifferent \
+        --trailer 'Co-authored-by: Codex <267193182+codex@users.noreply.github.com>' "$1"
+fi
