@@ -68,6 +68,6 @@ CutPilot Pro runs on Apple silicon with macOS 15 or later. Build 225 uses a Swif
 
 ## 提交署名
 
-Git 保留实际提交者身份。使用 AI 辅助时用 `AI-Assisted-by` 记录工具名。GitHub Contributors 根据提交历史计算。
+Git 保留实际提交者身份。使用 AI 辅助时用 `AI-Assisted-by` 记录工具名。Codex 参与的提交同时添加关联 GitHub 账号 `@codex` 的 `Co-authored-by`。GitHub 根据默认分支上的提交计算 Contributors。
 
-新克隆可在仓库根目录执行 `test ! -e .git/hooks/commit-msg && cp scripts/commit-msg .git/hooks/commit-msg` 启用本地署名。已配置其他 hooks 路径时请沿用自己的配置。钩子依据 Codex 或 Claude Code 的会话标志识别工具。使用 Antigravity 时可在该会话执行 `export CUTPILOT_AI_TOOL=antigravity`，纯人工提交可用 `CUTPILOT_AI_TOOL=none git commit`。通过 API 创建提交时，在提交正文末尾单独填写实际参与的工具。
+新克隆可在仓库根目录执行 `test ! -e .git/hooks/commit-msg && cp scripts/commit-msg .git/hooks/commit-msg` 启用本地署名。已配置其他 hooks 路径时请沿用自己的配置。钩子依据 Codex 或 Claude Code 的会话标志识别工具。使用 Antigravity 时可在该会话执行 `export CUTPILOT_AI_TOOL=antigravity`，纯人工提交可用 `CUTPILOT_AI_TOOL=none git commit`。通过 API 创建提交时，在提交正文末尾记录实际使用的工具。Codex 参与时也添加 `Co-authored-by: Codex <267193182+codex@users.noreply.github.com>`。采用 squash 合并时，将这条署名保留在最终提交说明中。
