@@ -74,7 +74,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 }
 
 enum UpdateFeed {
-    static let repository = "zjc1991218-bot/CutPilot"
+    static let repository = "simonzhang-film/CutPilot"
     static let releases = URL(string: "https://github.com/\(repository)/releases")!
     static let endpoint = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
 
