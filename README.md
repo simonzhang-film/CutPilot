@@ -8,7 +8,7 @@
     <a href="#本地模型">本地模型</a> ·
     <a href="#导出格式">导出格式</a> ·
     <a href="ReleaseNotes.txt">更新说明</a> ·
-    <a href="https://github.com/zjc1991218-bot/CutPilot/issues">反馈问题</a>
+    <a href="https://github.com/simonzhang-film/CutPilot/issues">反馈问题</a>
   </p>
 </div>
 
@@ -64,7 +64,7 @@
 ## 界面与更新
 
 - 在「工作台设置 → 界面语言」选择跟随系统、简体中文、繁體中文或 English。设置独立保存在 `~/.cutpilot/interface.json`，字幕内容和识别语言保留原值。第三方报错和系统对话框可能沿用原语言。
-- 在 Mac 顶部菜单选择「CutPilot Pro → 检查更新」，可前往 [GitHub Releases](https://github.com/zjc1991218-bot/CutPilot/releases) 查看公开正式版。默认在启动时每 24 小时最多查询一次，按 **⌘,** 可调整偏好。下载安装需要手动操作。
+- 在 Mac 顶部菜单选择「CutPilot Pro → 检查更新」，可前往 [GitHub Releases](https://github.com/simonzhang-film/CutPilot/releases) 查看公开正式版。默认在启动时每 24 小时最多查询一次，按 **⌘,** 可调整偏好。下载安装需要手动操作。
 - [版本说明](ReleaseNotes.txt)记录了当前测试版的语言和原生致谢窗口改动。
 
 ## 开发与测试
@@ -108,7 +108,7 @@ swiftc -target arm64-apple-macosx15.0 -module-cache-path "$work/cache" \
 
 ## 创作者与致谢
 
-**[Simon Zhang](https://github.com/zjc1991218-bot)** · 创作者与主要开发者
+**[Simon Zhang](https://github.com/simonzhang-film)** · 创作者与主要开发者
 
 | 项目 | 用途 |
 | --- | --- |

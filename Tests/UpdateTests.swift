@@ -42,10 +42,11 @@ struct UpdateTests {
             precondition(AppVersion(bad) == nil)
         }
         print("PASS invalid and ambiguous tags")
+        precondition(UpdateFeed.endpoint.absoluteString == "https://api.github.com/repos/simonzhang-film/CutPilot/releases/latest")
         let valid = try UpdateFeed.decode(fixture("v2.10.0"), status: 200)!
         precondition(valid.bytes == 1234 && valid.notes(english: true) == "Subtitle preview")
         precondition(valid.notes(english: false) == "更新字幕预览")
-        precondition(valid.page.absoluteString == "https://github.com/zjc1991218-bot/CutPilot/releases/tag/v2.10.0")
+        precondition(valid.page.absoluteString == "https://github.com/simonzhang-film/CutPilot/releases/tag/v2.10.0")
         print("PASS bilingual notes, size and fixed release URL")
         for data in try [fixture("v3.0.0", draft: true), fixture("v3.0.0", beta: true),
                          fixture("v3.0.0-beta"), Data("{}".utf8), Data(count: 1_048_577)] {
@@ -55,7 +56,7 @@ struct UpdateTests {
         print("PASS invalid, oversized, draft and beta releases")
         let empty = try UpdateFeed.decode(Data(), status: 404)
         precondition(empty == nil)
-        for (code, expected) in [(429, FeedError.limited), (403, .limited), (503, .unavailable), (302, .unavailable)] {
+        for (code, expected) in [(429, FeedError.limited), (403, .limited), (503, .unavailable), (301, .unavailable), (302, .unavailable)] {
             do { _ = try UpdateFeed.decode(Data(), status: code); fatalError("bad HTTP status accepted") }
             catch { precondition(error as? FeedError == expected) }
         }
