@@ -14,7 +14,7 @@ import logging
 import difflib
 import hashlib
 import uuid
-from cutpilot_video import MoviePreview, selected_track_movie
+from cutpilot_video import MoviePreview, TrackPreviewJob
 from cutpilot_burnin import VideoExport, recover_exports
 from cutpilot_transcript import apply_batch, batch_changes, comparison_clip, line_revision, remove_punctuation, save_line
 from html import escape
@@ -75,7 +75,7 @@ LOGO_B64 = get_logo_base64()
 # ----------------- 页面基础配置 -----------------
 initialize()
 st.set_page_config(
-    page_title="CutPilot Pro v2.2.3 · " + ui("字幕与粗剪"),
+    page_title="CutPilot Pro v2.2.4 · " + ui("字幕与粗剪"),
     layout="wide", 
     page_icon=APP_LOGO_IMAGE,
     initial_sidebar_state="expanded"
@@ -197,7 +197,32 @@ def show_video_export(media, rows, layout, disabled):
             job.cancel()
 
 
+@st.fragment(run_every=1)
+def track_preview_progress(job):
+    status = job.process.poll()
+    if status is None:
+        st.progress(job.progress, text=ui('正在准备所选音轨的画面预览…'))
+        if st.button(ui('取消视频预览')):
+            job.cancel()
+            st.session_state.pop("track_job", None)
+            st.rerun()
+    else:
+        st.session_state.pop("track_job", None)
+        if status == 0:
+            path = track_temp_file(str(job.path))
+            try:
+                st.session_state["movie_preview"] = MoviePreview(path)
+            except OSError as error:
+                st.session_state["movie_preview_error"] = str(error)
+        else:
+            st.session_state["movie_preview_error"] = ui('准备视频预览失败')
+        st.rerun()
+
+
 def cleanup_session_temp_files():
+    job = st.session_state.pop("track_job", None)
+    if job:
+        job.cancel()
     for path in st.session_state.pop("_temp_files", []):
         try:
             if path and os.path.exists(path):
@@ -2376,7 +2401,7 @@ def generate_pure_dialogue_docx(df, media_name, fps_val):
 # ----------------- 界面主逻辑 -----------------
 project_name = st.session_state.get("media_name")
 st.title(project_name or "CutPilot Pro")
-st.caption(("CutPilot Pro " if project_name else "") + "2.2.3 · " + ui("字幕与粗剪"))
+st.caption(("CutPilot Pro " if project_name else "") + "2.2.4 · " + ui("字幕与粗剪"))
 with st.expander(ui('原片与项目'), expanded=not bool(project_name)):
     st.caption(ui('选择本地或外接硬盘上的原片，也可以继续已有项目。'))
     col_source, col_projects = st.columns([1, 2])
@@ -2610,19 +2635,30 @@ if "cut_data" in st.session_state:
                 media = st.session_state["media_info"]
                 if "movie_preview" not in st.session_state:
                     multiple = len(media["audio_tracks"]) > 1
-                    prepare = True
-                    if multiple and (media["size"] > 128 * 1024**2 or st.session_state.get("movie_preview_error")):
-                        st.caption(ui('多音轨画面预览会在临时磁盘复制视频流，只保留项目音轨。'))
-                        prepare = st.button(ui('准备所选音轨的视频预览'))
-                    if prepare:
-                        if multiple:
-                            with st.spinner(ui('正在准备所选音轨的画面预览…')):
-                                source = track_temp_file(str(selected_track_movie(media)))
+                    if multiple:
+                        if transcript_rows:
+                            cue = st.selectbox(ui('选择试听字幕'), range(len(transcript_rows)),
+                                format_func=lambda i: f"{i+1} · {transcript_rows[i]['text'][:48]}")
+                            if st.button(ui('试听所选音轨片段')):
+                                start = max(0., transcript_rows[cue]["start"])
+                                length = min(10., media["duration"] - start)
+                                if length > 0:
+                                    clip = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(start),
+                                        "-i", str(source), "-map", f"0:{media['audio_index']}", "-t", str(length),
+                                        "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "-"],
+                                        capture_output=True, check=True, timeout=30)
+                                    st.audio(clip.stdout, format="audio/wav")
+                        job = st.session_state.get("track_job")
+                        if job is None and st.button(ui('准备所选音轨的视频预览')):
+                            job = st.session_state["track_job"] = TrackPreviewJob(media)
+                            st.session_state.pop("movie_preview_error", None)
+                        if job:
+                            track_preview_progress(job)
+                    else:
                         st.session_state["movie_preview"] = MoviePreview(source)
-                        st.session_state.pop("movie_preview_error", None)
                 if "movie_preview" in st.session_state:
                     movie_url = st.session_state["movie_preview"].url
-            except (ValueError, OSError) as error:
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
                 st.session_state["movie_preview_error"] = str(error)
             if st.session_state.get("movie_preview_error"):
                 st.warning(ui('原片预览不可用：{}', diagnostic(st.session_state['movie_preview_error'])))

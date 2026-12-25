@@ -1,0 +1,25 @@
+name: CutPilot candidate DMG
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release candidate tag containing one DMG
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch candidate and test installed bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern '*.dmg' --dir "$RUNNER_TEMP/candidate"
+          images=("$RUNNER_TEMP"/candidate/*.dmg)
+          [[ ${#images[@]} == 1 ]]
+          bash Tests/smoke-dmg.sh "${images[0]}"

@@ -454,5 +454,10 @@
   "下载源返回了意外的响应，请重试。": "Unexpected response. Try again.",
   "下载中断，重试将继续下载。": "Interrupted. Retry to resume.",
   "下载文件大小与清单不符，请重试。": "Downloaded file size does not match the manifest. Retry.",
-  "模型目录已有下载任务。": "A download is already running in the model folder."
+  "模型目录已有下载任务。": "A download is already running in the model folder.",
+  "校验并修复": "Verify and repair",
+  "取消视频预览": "Cancel preview preparation",
+  "准备视频预览失败": "Could not prepare video preview",
+  "选择试听字幕": "Choose a cue to audition",
+  "试听所选音轨片段": "Listen to selected track excerpt"
 }

@@ -2,7 +2,7 @@
   <img src="assets/logo_macos.png" width="112" alt="CutPilot Pro 应用图标">
   <h1>CutPilot Pro</h1>
   <p><strong>为采访和纪录片制作的 Mac 本地 AI 转写、字幕校对与粗剪工作台</strong></p>
-  <p>测试版 v2.2.3 · Build 225 · Apple Silicon · macOS 15+</p>
+  <p>测试版 v2.2.4 · Build 226 · Apple Silicon · macOS 15+</p>
   <p>
     <a href="#快速开始">快速开始</a> ·
     <a href="#本地模型">本地模型</a> ·
@@ -37,7 +37,7 @@
 
 **环境要求**　搭载 Apple Silicon 芯片的 Mac，运行 macOS 15 或更高版本。测试安装包内置 Python 3.11、FFmpeg 和 FFprobe，模型权重在应用内单独下载。
 
-1. 拿到测试 DMG 后，将 **CutPilot.app** 拷贝到「应用程序」。当前测试包使用临时签名，尚未完成 Apple 公证。
+1. 从 [最新版下载页](https://github.com/simonzhang-film/CutPilot/releases/latest) 获取 DMG 后，将 **CutPilot.app** 拷贝到「应用程序」。当前测试包使用临时签名，尚未完成 Apple 公证。
 2. 在首次启动向导中选择素材场景、语言和处理偏好，下载安装推荐的本地模型。也可稍后在「模型管理中心」配置。
 3. 导入原片并执行转写。多音轨素材可指定一条音轨，试听、转写、对齐和视频导出都会使用它。
 4. 搜索台词、回听原片，修正字幕并标记保留段落。在导出区选择所需文件。
@@ -65,7 +65,8 @@
 
 - 在「工作台设置 → 界面语言」选择跟随系统、简体中文、繁體中文或 English。设置独立保存在 `~/.cutpilot/interface.json`，字幕内容和识别语言保留原值。第三方报错和系统对话框可能沿用原语言。
 - 在 Mac 顶部菜单选择「CutPilot Pro → 检查更新」，可前往 [GitHub Releases](https://github.com/simonzhang-film/CutPilot/releases) 查看公开正式版。默认在启动时每 24 小时最多查询一次，按 **⌘,** 可调整偏好。下载安装需要手动操作。
-- [版本说明](ReleaseNotes.txt)记录了当前测试版的语言和原生致谢窗口改动。
+- **Build 225 用户**请从上方下载页手动安装一次。该版本内置的更新地址指向仓库改名前的路径。Build 226 已使用新地址。
+- [版本说明](ReleaseNotes.txt)记录了本版的模型修复、字幕预览和多音轨试听改进。
 
 ## 开发与测试
 

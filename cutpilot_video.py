@@ -81,25 +81,50 @@ def stop(server):
     server.server_close()
 
 
+class TrackPreviewJob:
+    def __init__(self, media):
+        required = media["size"] + math.ceil(media["duration"] * 24000) + 8 * 1024**2
+        if shutil.disk_usage(tempfile.gettempdir()).free < required:
+            raise ValueError("临时磁盘空间不足，无法准备多音轨画面。仍可单独生成试听音频。")
+        with tempfile.NamedTemporaryFile(prefix="cutpilot-track-", suffix=".mp4", delete=False) as file:
+            self.path = Path(file.name)
+        self.progress = 0.
+        try:
+            self.process = subprocess.Popen(["ffmpeg", "-y", "-nostdin", "-v", "error", "-progress", "pipe:1",
+                "-i", media["path"], "-map", f"0:{media['video_index']}", "-map", f"0:{media['audio_index']}",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", str(self.path)],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            self.path.unlink(missing_ok=True)
+            raise
+        threading.Thread(target=self._read, args=(media["duration"],), daemon=True).start()
+
+    def _read(self, duration):
+        with self.process.stdout as stream:
+            for line in stream:
+                key, _, value = line.strip().partition("=")
+                if key == "out_time_us" and value.isdigit():
+                    self.progress = min(1., int(value) / (duration * 1e6))
+        if self.process.wait():
+            self.path.unlink(missing_ok=True)
+
+    def cancel(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        self.path.unlink(missing_ok=True)
+
+
 def selected_track_movie(media):
-    # WebKit may expose no audioTracks even when it plays a multi-track MP4.
-    # Give the player exactly one choice, keeping the original video bitstream.
-    required = media["size"] + math.ceil(media["duration"] * 24000) + 8 * 1024**2
-    if shutil.disk_usage(tempfile.gettempdir()).free < required:
-        raise ValueError("临时磁盘空间不足，无法准备多音轨画面。仍可单独生成试听音频。")
-    with tempfile.NamedTemporaryFile(prefix="cutpilot-track-", suffix=".mp4", delete=False) as file:
-        path = Path(file.name)
-    try:
-        result = subprocess.run(["ffmpeg", "-y", "-nostdin", "-v", "error", "-i", media["path"],
-                                 "-map", f"0:{media['video_index']}", "-map", f"0:{media['audio_index']}",
-                                 "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", str(path)],
-                                capture_output=True, text=True)
-        if result.returncode:
-            raise ValueError("此素材无法生成单音轨视频预览，仍可单独生成试听音频。")
-        return path
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
+    job = TrackPreviewJob(media)
+    if job.process.wait():
+        job.cancel()
+        raise ValueError("此素材无法生成单音轨视频预览，仍可单独生成试听音频。")
+    return job.path
 
 
 class MoviePreview:

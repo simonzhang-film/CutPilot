@@ -260,6 +260,13 @@ def preview_frame(path, video_index, seconds, mtime_ns):
 
 def render_preview(media, seconds, text, layout):
     width, height = layout["width"], layout["height"]
+    text = wrap_subtitle(text, layout)
+    scale = min(1.0, 900 / width, 650 / height)
+    width, height = max(1, round(width * scale)), max(1, round(height * scale))
+    layout = dict(layout, width=width, height=height,
+                  font_size=max(1, round(layout["font_size"] * scale)),
+                  stroke=round(layout["stroke"] * scale),
+                  shadow_offset=round(layout.get("shadow_offset", 0) * scale))
     canvas = Image.new("RGB", (width, height), "#121923")
     if media["has_video"]:
         data = preview_frame(media["path"], media["video_index"], seconds, os.stat(media["path"]).st_mtime_ns)
@@ -270,7 +277,6 @@ def render_preview(media, seconds, text, layout):
     for margin, color in ((.05, "#8194a8"), (.10, "#5eead4")):
         draw.rectangle((width * margin, height * margin, width * (1 - margin), height * (1 - margin)),
                        outline=color, width=max(2, height // 540))
-    text = wrap_subtitle(text, layout)
     font, stroke, spacing, box, (left, top, _, _) = subtitle_metrics(text, layout)
     if layout.get("shadow_opacity"):
         offset = layout["shadow_offset"]
@@ -281,7 +287,6 @@ def render_preview(media, seconds, text, layout):
         canvas.paste("black", (0, 0, width, height), shadow)
     draw.multiline_text((left - box[0], top - box[1]), text, font=font, spacing=spacing,
                         align="center", fill="white", stroke_width=stroke, stroke_fill="black")
-    canvas.thumbnail((900, 650))
     return canvas
 
 

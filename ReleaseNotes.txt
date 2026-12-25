@@ -1,11 +1,9 @@
 ## 简体中文
-• 新增「关于 CutPilot Pro」，可查看创作者、AI 辅助开发工具和技术致谢。
-• 首次配置或在工作台设置里选择跟随系统、简体中文、繁體中文或 English。
-• 语言切换会同步更新字幕编辑器、原生菜单和软件更新窗口。
-• 界面语言独立保存，不会翻译台词或改变语音识别设置。
+• 在模型管理中心校验已安装版本，只重新下载损坏或缺失的文件。
+• 字幕静态预览按显示尺寸绘制，减少调整阴影时的内存分配。
+• 多音轨素材支持试听字幕附近十秒音频，也可在后台准备完整预览、查看进度或取消。
 
 ## English
-• Open About CutPilot Pro to see the creator, AI development tools and technology credits.
-• Choose System, 简体中文, 繁體中文 or English during setup or in Workspace settings.
-• Switch the subtitle editor, Mac menus and Software Update window without restarting.
-• Language preferences are separate from your dialogue and transcription settings.
+• Verify installed models and download only missing or damaged files.
+• Render still subtitle previews at display size to reduce shadow adjustment memory usage.
+• Audition ten seconds near a cue or prepare the full selected-track preview in the background with progress and cancellation.

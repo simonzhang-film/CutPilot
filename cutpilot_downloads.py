@@ -99,6 +99,18 @@ class ModelStore:
         except OSError:
             return False
 
+    @staticmethod
+    def verified(path, file, cancelled=None):
+        if not path.is_file() or path.stat().st_size != file.size:
+            return False
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(CHUNK), b""):
+                if cancelled is not None and cancelled.is_set():
+                    raise DownloadCancelled()
+                digest.update(block)
+        return digest.hexdigest() == file.sha256
+
     def selection(self, repo):
         try:
             return json.loads(self.activation_path(repo).read_text(encoding="utf-8"))["revision"]
@@ -119,6 +131,8 @@ class ModelStore:
         release = next((item for item in self.versions(repo) if item.revision == revision), None)
         if release is None or not self.installed(release):
             raise ValueError("请先安装此版本。")
+        if not all(self.verified(self.directory(release) / f.name, f) for f in release.files):
+            raise ValueError("模型文件损坏，请校验并修复。")
         atomic_json(self.activation_path(repo), {"revision": revision})
 
     def install(self, release, cancelled, progress, opener=urllib.request.urlopen, *, source="huggingface"):
@@ -132,13 +146,14 @@ class ModelStore:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
                 raise RuntimeError("同一模型已有下载任务。") from error
-            if self.installed(release):
+            pending = [f for f in release.files if not self.verified(destination / f.name, f, cancelled)]
+            if not pending:
                 progress(release.size)
                 return
             partial = destination.with_name(destination.name + ".partial")
             partial.mkdir(exist_ok=True)
             needed = 0
-            for file in release.files:
+            for file in pending:
                 path = partial / file.name
                 present = path.stat().st_size if path.is_file() else 0
                 if present > file.size:
@@ -147,17 +162,20 @@ class ModelStore:
                 needed += file.size - present
             if shutil.disk_usage(partial).free < needed + RESERVE:
                 raise OSError("模型磁盘空间不足，请释放空间后重试。")
-            done = 0
-            for file in release.files:
+            done = release.size - sum(f.size for f in pending)
+            for file in pending:
                 self.download_file(release, file, partial / file.name, cancelled,
                                    lambda count: progress(done + count), opener, source)
                 done += file.size
             if cancelled.is_set():
                 raise DownloadCancelled()
             if destination.exists():
-                # A previous installation may have been damaged outside the app.
-                shutil.rmtree(destination)
-            partial.rename(destination)
+                for file in pending:
+                    (partial / file.name).replace(destination / file.name)
+                if not any(partial.iterdir()):
+                    partial.rmdir()
+            else:
+                partial.rename(destination)
 
     @staticmethod
     def download_file(release, file, path, cancelled, progress, opener, source):

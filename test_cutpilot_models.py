@@ -98,6 +98,16 @@ class ModelStoreTests(unittest.TestCase):
     def install(self, release, opener):
         self.store.install(release, self.cancelled, self.progress.append, opener)
 
+    def test_repair_same_size_corruption(self):
+        self.install(self.first, lambda *a, **k: Response(self.content))
+        path = self.store.directory(self.first) / self.first.files[0].name
+        path.write_bytes(b"?" * len(self.content))
+        with self.assertRaises(ValueError):
+            self.store.activate(self.first.repo, self.first.revision)
+        self.install(self.first, lambda *a, **k: Response(self.content))
+        self.store.activate(self.first.repo, self.first.revision)
+        self.assertEqual(path.read_bytes(), self.content)
+
     def test_interrupted_download_resumes_in_new_store(self):
         with self.assertRaisesRegex(OSError, "中断"):
             self.install(self.first, lambda *_args, **_kwargs: Response(self.content[:5]))
