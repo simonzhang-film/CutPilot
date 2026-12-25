@@ -168,17 +168,17 @@ def _download_controls(store, inventory, selected):
                         st.rerun()
                     except (OSError, ValueError) as error:
                         st.error(diagnostic(str(error)))
-            else:
-                with st.popover(ui('下载 {} GiB · {}', f'{version.size / GIB:.2f}', revision[:10])):
-                    choices = sorted(version.sources(), key=lambda source: not source_status().get(source, False))
-                    source = st.selectbox(ui('下载源'), choices, format_func=lambda key: ui(SOURCES[key]), key=f"source-{revision}")
-                    st.caption(ui('Apache-2.0 · {} 字节', f'{version.size:,}'))
-                    if st.button(ui('确认下载 / 重试'), key=f"download-{revision}"):
-                        try:
-                            start_download(store, version, source)
-                            st.rerun()
-                        except RuntimeError as error:
-                            st.error(diagnostic(str(error)))
+            label = ui('校验并修复') if store.installed(version) else ui('下载 {} GiB · {}', f'{version.size / GIB:.2f}', revision[:10])
+            with st.popover(label):
+                choices = sorted(version.sources(), key=lambda source: not source_status().get(source, False))
+                source = st.selectbox(ui('下载源'), choices, format_func=lambda key: ui(SOURCES[key]), key=f"source-{revision}")
+                st.caption(ui('Apache-2.0 · {} 字节', f'{version.size:,}'))
+                if st.button(ui('确认下载 / 重试'), key=f"download-{revision}"):
+                    try:
+                        start_download(store, version, source)
+                        st.rerun()
+                    except RuntimeError as error:
+                        st.error(diagnostic(str(error)))
         if active is not None and st.button(ui('停用此版本'), key=f"restore-{repo}", help=ui('存在旧缓存时，停用后可继续使用旧缓存。')):
             try:
                 store.activate(repo, None)
