@@ -170,12 +170,71 @@ def wrap_subtitle(text, layout):
                           layout["font_size"], available)
 
 
+@lru_cache(maxsize=4096)
+def word_interiors(text):
+    """Map macOS UTF-16 word ranges to Python character boundaries."""
+    protected = set()
+    try:
+        import CoreFoundation as cf
+    except ImportError:
+        cf = None
+    if cf and re.search(r"[\u3400-\u9fff]", text):
+        offsets = [0]
+        for char in text:
+            offsets.append(offsets[-1] + (2 if ord(char) > 0xffff else 1))
+        tokenizer = cf.CFStringTokenizerCreate(None, text, (0, offsets[-1]), 0,
+                                               cf.CFLocaleCreate(None, "zh_CN"))
+        inside = set()
+        while cf.CFStringTokenizerAdvanceToNextToken(tokenizer):
+            start, length = cf.CFStringTokenizerGetCurrentTokenRange(tokenizer)
+            inside.update(range(start + 1, start + length))
+        protected.update(i for i, offset in enumerate(offsets) if offset in inside)
+    for match in re.finditer(r"\d+(?:[./:-]\d+)*(?:年月日|年|月|日|秒|分钟|公里|公斤|元|%|倍|万|亿)|[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*|采访|纪录片|普通话", text):
+        protected.update(range(match.start() + 1, match.end()))
+    return frozenset(protected)
+
+
+def choose_break(text, start, end):
+    if end >= len(text):
+        return len(text)
+    protected = word_interiors(text)
+    closing = "，。！？、；：,.!?;:）】》”’"
+    target = end
+    if len(text) - end <= (end - start) * .65:
+        target = (start + len(text)) / 2
+
+    def score(i):
+        left, right = text[i-1:i+1]
+        if right in closing or left in "（【《“‘" or unicodedata.combining(right):
+            return (0, i)
+        if left in closing:
+            return (5, i)
+        if i in protected:
+            return (1, i)
+        if left.isspace() or right.isspace():
+            return (4, -abs(i - target))
+        return (2 if right in "的了着" else 3, -abs(i - target))
+
+    return max(range(end, start + int((end - start) * .45), -1), key=score)
+
+
+def split_caption(text, limit):
+    pieces = []
+    start = 0
+    while start < len(text):
+        end = choose_break(text, start, start + max(1, limit))
+        piece = text[start:end].strip()
+        if piece:
+            pieces.append(piece)
+        start = end
+    return pieces
+
+
 @lru_cache(maxsize=8192)
 def _wrap_subtitle(text, size, available):
     font = subtitle_font(size)
     result = []
-    closing = "，。！？、；：,.!?;:）】》”’"
-    opening = "（【《“‘"
+    # Each explicit line is wrapped independently.
     # Prefer a clause boundary near the end of the line, then a word boundary.
     for paragraph in text.split("\n"):
         start = 0
@@ -189,19 +248,7 @@ def _wrap_subtitle(text, size, available):
                     high = mid - 1
             end = low
             if end < len(paragraph):
-                boundaries = range(end, start + int((end - start) * .55), -1)
-                def rank(i):
-                    left, right = paragraph[i-1:i+1]
-                    if right in closing or left in opening or unicodedata.combining(right):
-                        return 0
-                    if left in closing:
-                        return 4
-                    if left.isspace() or right.isspace():
-                        return 3
-                    if re.fullmatch(r"[A-Za-z0-9_.-]{2}", left + right) or (left.isdigit() and right in "年月日秒分米克元倍万亿"):
-                        return 1
-                    return 2
-                end = max(boundaries, key=rank)
+                end = choose_break(paragraph, start, end)
             result.append(paragraph[start:end])
             start = end
         if not paragraph:
@@ -265,8 +312,9 @@ def render_preview(media, seconds, text, layout):
     width, height = max(1, round(width * scale)), max(1, round(height * scale))
     layout = dict(layout, width=width, height=height,
                   font_size=max(1, round(layout["font_size"] * scale)),
-                  stroke=round(layout["stroke"] * scale),
-                  shadow_offset=round(layout.get("shadow_offset", 0) * scale))
+                  stroke=max(int(layout["stroke"] > 0), round(layout["stroke"] * scale)),
+                  shadow_offset=max(int(layout.get("shadow_offset", 0) > 0),
+                                    round(layout.get("shadow_offset", 0) * scale)))
     canvas = Image.new("RGB", (width, height), "#121923")
     if media["has_video"]:
         data = preview_frame(media["path"], media["video_index"], seconds, os.stat(media["path"]).st_mtime_ns)

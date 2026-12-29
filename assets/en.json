@@ -1,4 +1,5 @@
 {
+  "已选模型文件缺失或损坏，请校验并修复。": "Selected model files are missing or damaged. Verify and repair the model.",
   "旧版凭证暂未迁移：{}": "Could not migrate previous credentials: {}",
   "无法清理旧版配置中的凭证：{}": "Could not remove old credentials from settings: {}",
   "设置未保存：{}": "Settings were not saved: {}",

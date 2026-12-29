@@ -2,6 +2,7 @@
 import atexit
 from dataclasses import dataclass
 import fcntl
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -117,11 +118,27 @@ class ModelStore:
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
+    @staticmethod
+    @lru_cache(maxsize=256)
+    def _checked_file(path, file, fingerprint):
+        # Reuse a digest only while the file identity and timestamps match.
+        return ModelStore.verified(path, file)
+
     def active(self, repo):
         revision = self.selection(repo)
         for release in self.versions(repo):
             if release.revision == revision and self.installed(release):
-                return self.directory(release)
+                directory = self.directory(release)
+                try:
+                    for file in release.files:
+                        path = directory / file.name
+                        info = path.stat()
+                        stamp = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                        if not self._checked_file(path, file, stamp):
+                            return None
+                except OSError:
+                    return None
+                return directory
         return None
 
     def activate(self, repo, revision):
