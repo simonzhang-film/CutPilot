@@ -90,6 +90,28 @@ def output_interval(start, end, duration):
     return first / 100, last / 100
 
 
+def output_intervals(rows, duration):
+    """Reserve one centisecond per visible cue, including at the media tail."""
+    ticks = math.floor(duration * 100 + 1e-8)
+    visible = []
+    results = [None] * len(rows)
+    for index, row in enumerate(rows):
+        if row["保留"] and str(row["台词内容"]).strip():
+            interval = output_interval(row["开始(s)"], row["结束(s)"], duration)
+            if interval:
+                visible.append((index, interval))
+    previous = 0
+    for position, (index, (start, end)) in enumerate(visible):
+        latest = ticks - (len(visible) - position - 1)
+        first = min(max(previous, round(start * 100)), latest - 1)
+        last = min(max(first + 1, round(end * 100)), latest)
+        if first < previous or abs(first - start * 100) > 1.001 or abs(last - end * 100) > 1.001:
+            raise ValueError(f"第 {index + 1} 句字幕过密，请合并短句后再导出。")
+        results[index] = (first / 100, last / 100)
+        previous = last
+    return results
+
+
 def validate_realign_ranges(rows, duration, fps):
     """Validate every generated interval and the sequence of kept rows."""
     for index, row in enumerate(rows, 1):
@@ -122,18 +144,22 @@ def format_timecode_ms(seconds, separator=','):
     ss, ms = divmod(remainder, 1000)
     return f"{hh:02d}:{mm:02d}:{ss:02d}{separator}{ms:03d}"
 
-def get_clip_frames(row, fps_val):
+def get_clip_frames(row, fps_val, media_duration=None):
     numerator, denominator, _ = get_fps_spec(fps_val)
     start = round(float(row["开始(s)"]) * numerator / denominator)
     end = round(float(row["结束(s)"]) * numerator / denominator)
+    if media_duration is not None:
+        limit = max(1, math.ceil(media_duration * numerator / denominator - 1e-9))
+        end = min(end, limit)
+        start = min(start, limit - 1)
     return start, max(1, end - start)
 
 
-def rough_clips(df, fps):
+def rough_clips(df, fps, media_duration=None):
     offset = 0
     for _, row in df.iterrows():
         if row.get("保留", True):
-            start, duration = get_clip_frames(row, fps)
+            start, duration = get_clip_frames(row, fps, media_duration)
             yield row, start, duration, offset
             offset += duration
 

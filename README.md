@@ -2,7 +2,7 @@
   <img src="assets/logo_macos.png" width="112" alt="CutPilot Pro 应用图标">
   <h1>CutPilot Pro</h1>
   <p><strong>为采访和纪录片制作的 Mac 本地 AI 转写、字幕校对与粗剪工作台</strong></p>
-  <p>测试版 v2.2.4 · Build 226 · Apple Silicon · macOS 15+</p>
+  <p>测试版 v2.2.5 · Build 227 · Apple Silicon · macOS 15+</p>
   <p>
     <a href="#快速开始">快速开始</a> ·
     <a href="#本地模型">本地模型</a> ·

@@ -153,6 +153,8 @@ def _download_controls(store, inventory, selected):
         active = store.active(repo)
         if active is not None:
             st.caption(ui('使用已校验版本 {}', active.name[:10]))
+        elif store.selection(repo):
+            st.warning(ui('已选模型文件缺失或损坏，请校验并修复。'))
         elif path:
             st.caption(ui('检测到现有离线缓存。'))
         else:

@@ -156,6 +156,38 @@ class WorkbenchTest(unittest.TestCase):
             download.assert_not_called()
             self.assertEqual(json.loads((self.home / ".cutpilot/config.json").read_text())["local_asr"], "qwen3_asr_06b")
 
+    def test_fcpxml_selected_track_wrapping_and_last_frame(self):
+        import xml.etree.ElementTree as xml
+        from cutpilot_project import title_layout, wrap_subtitle
+        source = self.home / "tracks.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=180x320:d=2:r=25",
+                        "-f", "lavfi", "-i", "sine=d=2", "-map", "0:v", "-map", "1:a", "-map", "1:a",
+                        "-c:v", "libx264", "-c:a", "aac", str(source)], check=True)
+        media = probe_media(source)
+        media["audio_index"] = media["audio_tracks"][1]["index"]
+        project = project_path(self.home / "Library/Application Support/CutPilot/projects", media)
+        text = "这次我们回到了成都，重新找到了当年接受采访的老师。"
+        rows = [{"保留": True, "开始(s)": 1.981, "结束(s)": 2., "标签": "#普通", "台词内容": text}]
+        save_project(project, media, rows, {})
+        self.render()
+        self.render((("跳过，进入工作台", "trigger_value", True),))
+        self.render((("素材路径", "string_value", str(source)), ("打开路径", "trigger_value", True)))
+        target = self.home / "export.fcpxml"
+        run = subprocess.run
+
+        def save_dialog(args, **kwargs):
+            if args[0] == "osascript":
+                return subprocess.CompletedProcess(args, 0, str(target), "")
+            return run(args, **kwargs)
+
+        with patch("subprocess.run", side_effect=save_dialog):
+            self.render((("Final Cut Pro 时间线", "trigger_value", True),))
+        clip = xml.parse(target).find(".//asset-clip")
+        self.assertEqual((clip.get("start"), clip.get("duration")), ("49/25s", "1/25s"))
+        self.assertEqual([t.get("enabled") for t in clip.findall("audio-channel-source")], ["0", "1"])
+        expected = wrap_subtitle(text, title_layout(media, "跟随原片", 12, 4.2))
+        self.assertEqual(clip.find("title/text/text-style").text, expected)
+
     def test_video_export_waits_for_current_draft_and_stops_on_conflict(self):
         source = self.home / "draft.mp4"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=320x180:duration=2",

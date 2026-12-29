@@ -36,12 +36,12 @@ from cutpilot_interview import SUGGESTIONS_COLUMN, interview_suggestions, saved_
 from cutpilot_timecode import (
     generate_srt, generate_vtt, rough_clips,
     clamp_subtitle_range, format_timecode, get_fps_spec, last_frame_boundary,
-    parse_timecode, output_interval, timecode_problems, validate_realign_ranges, weighted_time_ranges,
+    parse_timecode, output_intervals, timecode_problems, validate_realign_ranges, weighted_time_ranges,
 )
 from cutpilot_project import (
     DEFAULT_SUBTITLE_SETTINGS,
     atomic_json, check_subtitles, choose_path, keychain_secret, model_root, probe_media,
-    project_path, read_project, read_project_snapshot, render_preview, save_project, subtitle_metrics, title_layout, wrap_subtitle,
+    project_path, read_project, read_project_snapshot, render_preview, save_project, subtitle_metrics, title_layout, wrap_subtitle, split_caption,
 )
 import streamlit.components.v1 as components
 from docx import Document
@@ -75,7 +75,7 @@ LOGO_B64 = get_logo_base64()
 # ----------------- 页面基础配置 -----------------
 initialize()
 st.set_page_config(
-    page_title="CutPilot Pro v2.2.4 · " + ui("字幕与粗剪"),
+    page_title="CutPilot Pro v2.2.5 · " + ui("字幕与粗剪"),
     layout="wide", 
     page_icon=APP_LOGO_IMAGE,
     initial_sidebar_state="expanded"
@@ -1693,41 +1693,7 @@ def local_semantic_realign(df, max_chars=14, max_gap=1.2, merge=True):
             })
             continue
 
-        pieces = []
-        rem = text
-        while len(rem) > max_chars:
-            window = rem[:max_chars + 2]
-            found = False
-            for sep in ["，", ",", " ", "、", "；", ";", "！", "？", "：", "。"]:
-                pos = window.rfind(sep)
-                if pos >= 4:
-                    cut_idx = pos if sep == " " else pos + 1
-                    pieces.append(rem[:cut_idx].strip())
-                    rem = rem[pos+1:].strip()
-                    found = True
-                    break
-            if not found:
-                for sep in ["的", "了", "在", "是", "把"]:
-                    pos = window.rfind(sep)
-                    if 4 <= pos <= max_chars:
-                        pieces.append(rem[:pos+1].strip())
-                        rem = rem[pos+1:].strip()
-                        found = True
-                        break
-            if not found:
-                pieces.append(rem[:max_chars].strip())
-                rem = rem[max_chars:].strip()
-        if rem:
-            pieces.append(rem.strip())
-
-        if len(pieces) > 1 and len(pieces[-1]) <= 3:
-            combined_p = pieces[-2] + pieces[-1]
-            if len(combined_p) <= max_chars:
-                pieces = pieces[:-2] + [combined_p]
-            else:
-                mid = len(combined_p) // 2
-                pieces[-2] = combined_p[:mid]
-                pieces[-1] = combined_p[mid:]
+        pieces = split_caption(text, max_chars)
 
         ranges = weighted_time_ranges(start, end, [len(piece) for piece in pieces])
         for piece, (piece_start, piece_end) in zip(pieces, ranges):
@@ -1750,41 +1716,7 @@ def split_oversized_segment(text, start, end, tag, max_chars):
     if len(text) <= max_chars:
         return [{"start": start, "end": end, "tag": tag, "text": text}]
 
-    pieces = []
-    rem = text
-    while len(rem) > max_chars:
-        window = rem[:max_chars + 2]
-        found = False
-        for sep in ["，", ",", " ", "、", "；", ";", "！", "？", "：", "。"]:
-            pos = window.rfind(sep)
-            if pos >= 3:
-                pieces.append(rem[:pos+1].strip())
-                rem = rem[pos+1:].strip()
-                found = True
-                break
-        if not found:
-            for sep in ["或者", "通过", "但是", "因为", "所以", "如果", "虽然", "以及", "的", "了", "在", "是", "把"]:
-                pos = window.rfind(sep)
-                if 3 <= pos <= max_chars:
-                    cut_pos = pos + len(sep)
-                    pieces.append(rem[:cut_pos].strip())
-                    rem = rem[cut_pos:].strip()
-                    found = True
-                    break
-        if not found:
-            pieces.append(rem[:max_chars].strip())
-            rem = rem[max_chars:].strip()
-    if rem:
-        pieces.append(rem.strip())
-
-    if len(pieces) > 1 and len(pieces[-1]) <= 2:
-        combined = pieces[-2] + pieces[-1]
-        if len(combined) <= max_chars:
-            pieces = pieces[:-2] + [combined]
-        else:
-            mid = len(combined) // 2
-            pieces[-2] = combined[:mid]
-            pieces[-1] = combined[mid:]
+    pieces = split_caption(text, max_chars)
 
     ranges = weighted_time_ranges(start, end, [len(piece) for piece in pieces])
     return [{"start": piece_start, "end": piece_end, "tag": tag, "text": piece}
@@ -2043,13 +1975,24 @@ def generate_fcpxml(df, media_path, fps_val, has_video, media, layout):
                     duration=frames_to_fcpx_time(max(1, math.ceil(media["duration"] * source_num / source_den)), media["fps"]),
                     format="r_src", hasAudio="1", hasVideo=int(has_video))
     element(asset, "media-rep", kind="original-media", src=Path(media_path).resolve().as_uri())
+    tracks = media.get("audio_tracks", [])
+    channel_groups = []
+    if len(tracks) > 1:
+        channel = 1
+        for track in tracks:
+            count = int(track.get("channels") or 1)
+            channels = ",".join(map(str, range(channel, channel + count)))
+            channel_groups.append((channels, track["index"] == media["audio_index"]))
+            channel += count
+        asset.set("audioSources", str(len(tracks)))
+        asset.set("audioChannels", str(channel - 1))
     event = element(element(root, "library"), "event", name="CutPilot")
     project = element(event, "project", name=Path(media_path).stem + " · 粗剪")
     sequence = element(project, "sequence", format="r_out", tcStart="0s", tcFormat="NDF")
     spine = element(sequence, "spine")
     offset = 0
-    for i, (row, start, duration, clip_offset) in enumerate(rough_clips(df, fps_val), 1):
-        subtitle = str(row["台词内容"])
+    for i, (row, start, duration, clip_offset) in enumerate(rough_clips(df, fps_val, media["duration"]), 1):
+        subtitle = wrap_subtitle(row["台词内容"], layout)
         name = f'{row["标签"]} {subtitle[:20]}'
         clip = element(spine, "asset-clip", ref="r2", offset=time(clip_offset),
                        name=name, start=time(start), duration=time(duration))
@@ -2070,6 +2013,8 @@ def generate_fcpxml(df, media_path, fps_val, has_video, media, layout):
         vertical = (0.5 - (top + bottom) / (2 * layout["height"])) * 100
         element(title, "adjust-transform", position=f"0 {vertical:.4f}")
         element(clip, "marker", start=time(start), duration=time(1), value=name)
+        for channels, selected in channel_groups:
+            element(clip, "audio-channel-source", srcCh=channels, enabled=int(selected))
         offset = clip_offset + duration
     if not offset:
         element(spine, "gap", offset="0s", start="0s", duration=time(1), name="无保留片段")
@@ -2401,7 +2346,7 @@ def generate_pure_dialogue_docx(df, media_name, fps_val):
 # ----------------- 界面主逻辑 -----------------
 project_name = st.session_state.get("media_name")
 st.title(project_name or "CutPilot Pro")
-st.caption(("CutPilot Pro " if project_name else "") + "2.2.4 · " + ui("字幕与粗剪"))
+st.caption(("CutPilot Pro " if project_name else "") + "2.2.5 · " + ui("字幕与粗剪"))
 with st.expander(ui('原片与项目'), expanded=not bool(project_name)):
     st.caption(ui('选择本地或外接硬盘上的原片，也可以继续已有项目。'))
     col_source, col_projects = st.columns([1, 2])
@@ -2665,8 +2610,12 @@ if "cut_data" in st.session_state:
         appearance = {**DEFAULT_SUBTITLE_SETTINGS, **st.session_state.get("subtitle_settings", {})}
         preview_layout = title_layout(st.session_state["media_info"], appearance["aspect"], appearance["bottom"], appearance["font"],
                                       appearance["stroke"], appearance["shadow_opacity"], appearance["shadow_offset"])
-        for row in transcript_rows:
-            interval = output_interval(row["start"], row["end"], media_info["duration"]) if row["keep"] else None
+        try:
+            intervals = output_intervals(frame.to_dict("records"), media_info["duration"])
+        except ValueError as error:
+            st.warning(diagnostic(str(error)))
+            intervals = [None] * len(transcript_rows)
+        for row, interval in zip(transcript_rows, intervals):
             row["outputText"] = wrap_subtitle(row["text"], preview_layout) if interval else ""
             if interval:
                 row["outputStart"], row["outputEnd"] = interval

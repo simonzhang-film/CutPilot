@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import threading
 
-from cutpilot_timecode import output_interval, timecode_problems
+from cutpilot_timecode import output_intervals, timecode_problems
 from cutpilot_project import wrap_subtitle
 
 
@@ -36,15 +36,15 @@ def ass_script(rows, layout, duration):
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     position = rf"{{\pos({width / 2:g},{baseline})}}"
-    for row in rows:
-        if not row["保留"]:
+    for row, interval in zip(rows, output_intervals(rows, duration)):
+        if interval is None:
             continue
         text = wrap_subtitle(row["台词内容"], layout)
         if not text:
             continue
         text = (text.replace("\\", "\\\u200b").replace("{", r"\{").replace("}", r"\}")
                 .replace("\r\n", "\n").replace("\r", "\n").replace("\n", r"\N"))
-        start, end = output_interval(row["开始(s)"], row["结束(s)"], duration)
+        start, end = interval
         lines.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},CutPilot,,0,0,0,,{position}{text}")
     return "\n".join(lines) + "\n"
 

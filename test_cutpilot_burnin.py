@@ -19,6 +19,35 @@ class BurnInTests(unittest.TestCase):
         self.registry = self.scratch / "registry"
         self.enterContext(patch("cutpilot_burnin.export_registry", return_value=self.registry))
 
+    def test_portrait_wrap_and_resegment(self):
+        from cutpilot_project import split_caption
+        layout = title_layout(dict(width=1080, height=1920), "跟随原片", 12, 4.2)
+        text = "这次我们回到了成都，重新找到了当年接受采访的老师。"
+        for result in [wrap_subtitle(text, layout), "\n".join(split_caption(text, 10))]:
+            self.assertIn("采访", result)
+            self.assertEqual(result.replace("\n", ""), text)
+
+    def test_fine_preview_details(self):
+        from PIL import ImageChops
+        from cutpilot_project import render_preview
+        media = dict(width=3840, height=2160, has_video=False)
+
+        def preview(stroke, offset):
+            layout = title_layout(media, "跟随原片", 12, 4.2, stroke, 100, offset)
+            return render_preview(media, 0, "采访字幕", layout)
+
+        self.assertIsNotNone(ImageChops.difference(preview(0, 4), preview(1, 4)).getbbox())
+        self.assertIsNotNone(ImageChops.difference(preview(1, 0), preview(1, 2)).getbbox())
+
+    def test_short_cues_and_tail(self):
+        from cutpilot_timecode import get_clip_frames, output_intervals
+        rows = [{"保留": True, "开始(s)": a, "结束(s)": b, "台词内容": "测试"}
+                for a, b in [(0, .501), (.501, .504), (.504, 1)]]
+        self.assertEqual(output_intervals(rows, 1), [(0, .5), (.5, .51), (.51, 1)])
+        self.assertEqual(get_clip_frames({"开始(s)": 9.981, "结束(s)": 10}, 25, 10), (249, 1))
+        with self.assertRaises(ValueError):
+            output_intervals([dict(rows[0], **{"结束(s)": .002})] * 3, .002)
+
     def test_chinese_wrap_respects_manual_break_and_punctuation(self):
         layout = title_layout(dict(width=320, height=180), "跟随原片", 15, 9)
         text = "我们后来又回了一趟成都，才找到当年接受采访的那位老师。"

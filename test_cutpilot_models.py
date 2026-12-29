@@ -98,6 +98,15 @@ class ModelStoreTests(unittest.TestCase):
     def install(self, release, opener):
         self.store.install(release, self.cancelled, self.progress.append, opener)
 
+    def test_active_model_detects_damage_after_activation(self):
+        self.install(self.first, lambda *a, **k: Response(self.content))
+        self.store.activate(self.first.repo, self.first.revision)
+        directory = self.store.active(self.first.repo)
+        (directory / self.first.files[0].name).write_bytes(b"?" * len(self.content))
+        self.assertIsNone(self.store.active(self.first.repo))
+        self.install(self.first, lambda *a, **k: Response(self.content))
+        self.assertEqual(self.store.active(self.first.repo), directory)
+
     def test_repair_same_size_corruption(self):
         self.install(self.first, lambda *a, **k: Response(self.content))
         path = self.store.directory(self.first) / self.first.files[0].name
