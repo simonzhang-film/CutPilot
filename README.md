@@ -3,10 +3,18 @@
   <h1>CutPilot Pro</h1>
   <p><strong>为采访和纪录片制作的 Mac 本地 AI 转写、字幕校对与粗剪工作台</strong></p>
   <p>测试版 v2.2.5 · Build 227 · Apple Silicon · macOS 15+</p>
+  <p><strong>简体中文</strong> · <a href="README_EN.md">English</a></p>
+  <p>
+    <a href="https://github.com/simonzhang-film/CutPilot/releases/latest"><img src="https://img.shields.io/badge/macOS_DMG-v2.2.5-0071E3?style=flat-square&logo=apple&logoColor=white" alt="macOS DMG v2.2.5"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/Source--Available-PolyForm_NC_1.0-E67E22?style=flat-square" alt="Source-Available PolyForm NC 1.0"/></a>
+    <a href="https://ko-fi.com/simonzhangfilm"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white" alt="Ko-fi"/></a>
+    <a href="https://ifdian.net/a/simonzhangfilm"><img src="https://img.shields.io/badge/Sponsor-%E7%88%B1%E5%8F%91%E7%94%B5-946CE6?style=flat-square" alt="爱发电"/></a>
+  </p>
   <p>
     <a href="#快速开始">快速开始</a> ·
     <a href="#本地模型">本地模型</a> ·
     <a href="#导出格式">导出格式</a> ·
+    <a href="#授权协议">授权协议</a> ·
     <a href="ReleaseNotes.txt">更新说明</a> ·
     <a href="https://github.com/simonzhang-film/CutPilot/issues">反馈问题</a>
   </p>
@@ -22,6 +30,7 @@
 - [导出格式](#导出格式)
 - [界面与更新](#界面与更新)
 - [开发与测试](#开发与测试)
+- [授权协议](#授权协议)
 - [创作者与致谢](#创作者与致谢)
 
 ## 适用场景
@@ -37,7 +46,10 @@
 
 **环境要求**　搭载 Apple Silicon 芯片的 Mac，运行 macOS 15 或更高版本。测试安装包内置 Python 3.11、FFmpeg 和 FFprobe，模型权重在应用内单独下载。
 
-1. 从 [最新版下载页](https://github.com/simonzhang-film/CutPilot/releases/latest) 获取 DMG 后，将 **CutPilot.app** 拷贝到「应用程序」。当前测试包使用临时签名，尚未完成 Apple 公证。
+1. 从 [最新版下载页](https://github.com/simonzhang-film/CutPilot/releases/latest) 获取 DMG 后，将 **CutPilot.app** 拷贝到「应用程序」。当前包使用临时签名，尚未完成 Apple 公证；如 macOS 15+ 提示「无法验证开发者」或「已损坏」，请在「系统设置 → 隐私与安全性」底部点击「仍要打开」，或在终端执行以下命令移除隔离属性后重新启动：
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/CutPilot.app
+   ```
 2. 在首次启动向导中选择素材场景、语言和处理偏好，下载安装推荐的本地模型。也可稍后在「模型管理中心」配置。
 3. 导入原片并执行转写。多音轨素材可指定一条音轨，试听、转写、对齐和视频导出都会使用它。
 4. 搜索台词、回听原片，修正字幕并标记保留段落。在导出区选择所需文件。
@@ -106,6 +118,10 @@ swiftc -target arm64-apple-macosx15.0 -module-cache-path "$work/cache" \
 [`app.py`](app.py) 会转到当前工作台。旧版桌面和 PyInstaller 脚本对应 1.x 打包流程。
 
 </details>
+
+## 授权协议
+
+本仓库源码公开，采用 [PolyForm Noncommercial 1.0.0](LICENSE)（**Source-Available** 非商业协议，非 OSI 开源协议）：个人学习与非商业用途免费；商业制作部署、团队商用或商业二次分发需另行获取授权，请通过 [FilmGear Media](https://www.filmgearmedia.com/)、[X (@Simon_zhang3)](https://x.com/Simon_zhang3) 或 [GitHub Issues](https://github.com/simonzhang-film/CutPilot/issues) 联系。
 
 ## 创作者与致谢
 
