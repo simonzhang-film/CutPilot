@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💬 Discussions — Workflow Tips & Feature Ideas (使用交流与功能建议)
+    url: https://github.com/simonzhang-film/CutPilot/discussions
+    about: Ask usage questions, share rough-cut workflows, or discuss feature ideas.
+  - name: 🔒 Commercial Licensing & Confidential Interviews (商用授权 / 涉密采访素材私下联系)
+    url: https://www.filmgearmedia.com/
+    about: Do not attach unreleased or NDA-covered interview clips to public Issues. Contact privately via FilmGear Media.

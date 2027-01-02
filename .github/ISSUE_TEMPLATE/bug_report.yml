@@ -1,0 +1,48 @@
+name: Bug Report (问题反馈)
+description: Report a bug in transcription, alignment, subtitle editing, export, or macOS app behavior.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy Notice / 隐私提醒**：请勿在公开 Issue 中上传未公开采访或涉密商业音视频原片。如需协助排查特定素材，请先描述症状或提供脱敏短片段。
+  - type: input
+    id: app_version
+    attributes:
+      label: CutPilot Version & Build (应用版本与构建号)
+      placeholder: e.g. v2.2.5 (Build 227)
+    validations:
+      required: true
+  - type: input
+    id: mac_env
+    attributes:
+      label: Mac Model, Unified Memory & macOS Version (机型、内存与系统版本)
+      placeholder: e.g. MacBook Pro M3 Pro, 36GB RAM, macOS 15.3
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area (问题所属模块)
+      options:
+        - App Launch / Gatekeeper / Update Check
+        - Model Download / Local Inference (Qwen3-ASR / ForcedAligner)
+        - Multi-Track Playback / Audio Preview
+        - Subtitle Editor / Timecode Alignment
+        - Export (FCPXML / SRT / VTT / Burn-in MP4 / DOCX)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Description & Steps to Reproduce (现象描述与复现步骤)
+      placeholder: Include source format (codec, audio tracks, duration), selected model, and expected vs. actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Messages / Console Logs (报错信息或日志)
+      render: shell
